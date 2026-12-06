@@ -1,0 +1,177 @@
+{
+  "slug": "slack",
+  "app": "Slack",
+  "website": "https://slack.com",
+  "aliases": ["slack", "slack.com"],
+  "category": "Communication",
+  "origin": "curated",
+  "generatedAt": "2026-12-07",
+  "oneLiner": "You can go live without review, but unlisted apps that read message history are throttled to 1 request a minute. For an AI agent, the Marketplace review is effectively required.",
+  "difficulty": "moderate",
+  "difficultyWhy": "OAuth setup is self-serve and quick. The difficulty is a policy gate: since May 2025, commercially distributed apps outside the Marketplace get very low limits on conversations.history and conversations.replies. That breaks most read-the-channel agent use cases until Slack approves you.",
+  "effort": {
+    "handsOn": "1–3 hours",
+    "approvalWait": "None to go live unlisted. Marketplace review: Slack publishes no timeline.",
+    "connectToday": "Any workspace, once you activate public distribution (with reduced history limits)"
+  },
+  "stages": [
+    {
+      "name": "Single workspace",
+      "whoCanConnect": "Only the workspace the app was created in",
+      "needs": "Create app, add scopes, install to your workspace",
+      "wait": "None",
+      "evidence": "sourced",
+      "sources": [0]
+    },
+    {
+      "name": "Unlisted distribution",
+      "whoCanConnect": "Any workspace via 'Add to Slack' (admins may need to approve)",
+      "needs": "OAuth v2 install flow, HTTPS on every URL, 'Activate Public Distribution'",
+      "wait": "None, but conversations.history/replies are limited to 1 request/min and 15 objects",
+      "evidence": "sourced",
+      "sources": [0, 1, 6]
+    },
+    {
+      "name": "Slack Marketplace",
+      "whoCanConnect": "Any workspace, with normal rate limits",
+      "needs": "Pass preliminary and functional review against Marketplace guidelines",
+      "wait": "Not published (plan for weeks, unverified)",
+      "evidence": "inferred",
+      "sources": [2, 3]
+    }
+  ],
+  "requirements": [
+    {
+      "title": "HTTPS for every app URL",
+      "detail": "Distributed apps need SSL on OAuth redirect URLs and on any event, interactivity or slash-command request URLs.",
+      "evidence": "sourced",
+      "sources": [0]
+    },
+    {
+      "title": "A real in-Slack use case",
+      "detail": "The Marketplace rejects apps that export or back up message data, and apps that only provide an MCP server without meaningful in-Slack functionality. This directly affects AI-agent integrations.",
+      "evidence": "sourced",
+      "sources": [4]
+    },
+    {
+      "title": "Landing page with 'Add to Slack'",
+      "detail": "Marketplace apps link to a page whose install button starts the OAuth flow (it must redirect to slack.com/oauth/v2/authorize), or use direct install.",
+      "evidence": "sourced",
+      "sources": [3]
+    },
+    {
+      "title": "Final scope list before you submit",
+      "detail": "After publishing, the live version is locked. Any change to scopes or configuration means resubmitting for review.",
+      "evidence": "sourced",
+      "sources": [2]
+    }
+  ],
+  "steps": [
+    {
+      "title": "Map agent actions to scopes",
+      "detail": "List every Slack method your agent calls and the bot/user scopes each one needs. Flag any reads of conversations.history or conversations.replies: these drive the Marketplace decision.",
+      "owner": "agent",
+      "evidence": "sourced",
+      "sources": [1]
+    },
+    {
+      "title": "Create the app at api.slack.com/apps",
+      "detail": "From scratch or from a manifest. An agent can write the manifest. You paste it in while logged in.",
+      "owner": "together",
+      "evidence": "inferred",
+      "sources": []
+    },
+    {
+      "title": "Build the OAuth v2 install flow",
+      "detail": "Redirect to slack.com/oauth/v2/authorize, exchange the code at oauth.v2.access, and store a token per workspace.",
+      "owner": "agent",
+      "evidence": "sourced",
+      "sources": [0]
+    },
+    {
+      "title": "Activate public distribution",
+      "detail": "App settings → Manage Distribution → Activate Public Distribution. Unlocks installs on other workspaces.",
+      "owner": "you",
+      "evidence": "sourced",
+      "sources": [0, 6]
+    },
+    {
+      "title": "Test on a second workspace",
+      "detail": "Install on a fresh workspace and run every feature end to end before submitting.",
+      "owner": "together",
+      "evidence": "sourced",
+      "sources": [2]
+    },
+    {
+      "title": "Submit to Slack Marketplace (if you read history)",
+      "detail": "App config → Submit to Slack Marketplace. Review runs in two parts: a preliminary readiness check, then functional testing.",
+      "owner": "you",
+      "evidence": "sourced",
+      "sources": [2]
+    }
+  ],
+  "blockers": [
+    {
+      "problem": "Agent can barely read channels after installing on customer workspaces",
+      "fix": "This is expected for unlisted commercial apps created after 29 May 2025: 1 request per minute and 15 messages per call. Get Marketplace approval, or design around Events API pushes instead of history polling.",
+      "evidence": "sourced",
+      "sources": [1, 5]
+    },
+    {
+      "problem": "Marketplace rejects the app",
+      "fix": "Common policy fits: message export or backup, MCP-server-only apps. Add real in-Slack functionality and minimize scopes before resubmitting.",
+      "evidence": "sourced",
+      "sources": [4]
+    },
+    {
+      "problem": "Customers can't install: 'requires admin approval'",
+      "fix": "Many workspaces restrict app installs. Give users an admin-request path and a short security summary for their admins.",
+      "evidence": "sourced",
+      "sources": [6]
+    }
+  ],
+  "agentPlan": {
+    "canDo": [
+      "Map your features to the minimal bot and user scopes",
+      "Write the app manifest and the OAuth v2 install code",
+      "Flag rate-limited methods and propose Events-API alternatives",
+      "Draft Marketplace listing copy and a reviewer test plan"
+    ],
+    "youDo": [
+      "Create the app and paste the manifest while logged in",
+      "Activate public distribution",
+      "Submit for Marketplace review and answer reviewer questions",
+      "Supply a test workspace for reviewers"
+    ]
+  },
+  "technical": {
+    "authorizeUrl": "https://slack.com/oauth/v2/authorize",
+    "tokenUrl": "https://slack.com/api/oauth.v2.access",
+    "discoveryUrl": "https://slack.com/.well-known/openid-configuration",
+    "docsUrl": "https://docs.slack.dev/app-management/distribution/",
+    "scopesNote": "Bot scopes (e.g. `channels:history`, `chat:write`) vs user scopes. History scopes trigger the rate-limit issue above.",
+    "tokenNote": "Bot tokens do not expire unless you opt in to token rotation."
+  },
+  "sources": [
+    { "title": "App lifecycle & distribution", "url": "https://docs.slack.dev/app-management/distribution/", "kind": "doc" },
+    { "title": "Rate limit changes for non-Marketplace apps (May 2025)", "url": "https://docs.slack.dev/changelog/2025/05/29/rate-limit-changes-for-non-marketplace-apps", "kind": "doc" },
+    { "title": "Slack Marketplace review process", "url": "https://docs.slack.dev/slack-marketplace/slack-marketplace-review-guide", "kind": "doc" },
+    { "title": "Slack Marketplace app guidelines and requirements", "url": "https://docs.slack.dev/slack-marketplace/slack-marketplace-app-guidelines-and-requirements/", "kind": "doc" },
+    { "title": "Distributing your app in the Slack Marketplace", "url": "https://docs.slack.dev/slack-marketplace/distributing-your-app-in-the-slack-marketplace", "kind": "doc" },
+    { "title": "Web API rate limits", "url": "https://docs.slack.dev/apis/web-api/rate-limits", "kind": "doc" },
+    { "title": "Trailhead: Get to know the Slack app types", "url": "https://trailhead.salesforce.com/content/learn/modules/preparing-and-distributing-your-slack-app/get-to-know-the-slack-app-types", "kind": "doc" }
+  ],
+  "uncertain": [
+    "Marketplace review duration is not published. 'Weeks' is an estimate.",
+    "A 2024 changelog mentions a minimum-installs requirement for Marketplace submission that was being changed. Confirm the current rule before submitting.",
+    "Token rotation behavior (opt-in) was not re-checked for this guide."
+  ],
+  "verification": {
+    "checkedOn": "2026-12-07",
+    "notes": [
+      "Rate-limit change (1 req/min, 15 objects, apps created after 29 May 2025) confirmed in Slack's changelog and rate-limit docs.",
+      "What changed during research: Marketplace listing started out as 'optional, for discovery'. The May 2025 rate-limit policy makes it effectively required for agents that read message history, so the guide now leads with that.",
+      "Marketplace exclusions (data export, MCP-only) confirmed in the submission guidelines."
+    ]
+  }
+}

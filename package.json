@@ -1,0 +1,24 @@
+{
+  "name": "oauth-path",
+  "version": "1.0.0",
+  "private": true,
+  "description": "OAuth app setup & approval guides for agent builders, with a live research agent",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "typecheck": "tsc --noEmit",
+    "generate:library": "node scripts/generate-library.mjs"
+  },
+  "dependencies": {
+    "lz-string": "^1.5.0",
+    "next": "^15.5.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.0.0",
+    "typescript": "^5.6.0"
+  }
+}

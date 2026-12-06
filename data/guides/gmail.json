@@ -1,0 +1,185 @@
+{
+  "slug": "gmail",
+  "app": "Gmail (Google)",
+  "website": "https://developers.google.com/workspace/gmail",
+  "aliases": ["gmail", "google", "google mail", "google workspace", "gmail api"],
+  "category": "Email",
+  "origin": "curated",
+  "generatedAt": "2026-12-07",
+  "oneLiner": "Building and testing takes an afternoon. Reading users' email in production needs restricted-scope verification plus an annual third-party security assessment, with a stated review time of 6 weeks.",
+  "difficulty": "very_hard",
+  "difficultyWhy": "Almost every useful agent scope (read, modify, compose) is classified 'restricted'. Restricted scopes need brand verification, scope justification and a CASA security assessment by a Google-approved assessor, repeated yearly. Until then you are capped at 100 users, and test tokens expire every 7 days.",
+  "effort": {
+    "handsOn": "1–2 days of prep (policy pages, demo video, assessment), plus remediation",
+    "approvalWait": "Brand 2–3 business days · Sensitive 10 business days · Restricted ~6 weeks (Google's estimate, not guaranteed)",
+    "connectToday": "Up to 100 test users you list by email. Their access expires after 7 days."
+  },
+  "stages": [
+    {
+      "name": "Testing",
+      "whoCanConnect": "Up to 100 test users added on the consent screen",
+      "needs": "Cloud project, OAuth consent screen (External), OAuth client",
+      "wait": "None",
+      "evidence": "sourced",
+      "sources": [2, 3]
+    },
+    {
+      "name": "Sensitive scopes verified",
+      "whoCanConnect": "Any Google user, for sensitive scopes such as gmail.send",
+      "needs": "Brand verification, privacy policy, scope justification",
+      "wait": "~10 business days after brand verification",
+      "evidence": "sourced",
+      "sources": [1, 5]
+    },
+    {
+      "name": "Restricted scopes verified",
+      "whoCanConnect": "Any Google user, for gmail.readonly / modify / compose and others",
+      "needs": "Everything above + allowed app type + annual CASA security assessment",
+      "wait": "~6 weeks (often longer when assessor scheduling slips)",
+      "evidence": "sourced",
+      "sources": [0, 1, 4, 6]
+    }
+  ],
+  "requirements": [
+    {
+      "title": "Know which scopes are restricted",
+      "detail": "Restricted: `gmail.readonly`, `gmail.modify`, `gmail.compose`, `gmail.insert`, `gmail.metadata`, `gmail.settings.*`, `https://mail.google.com/`. Sensitive: `gmail.send`. Non-sensitive: `gmail.labels`.",
+      "evidence": "sourced",
+      "sources": [7]
+    },
+    {
+      "title": "Verified domain, homepage and privacy policy",
+      "detail": "Brand verification checks your homepage, privacy policy and branding. The privacy policy must disclose how Google user data is used and meet the Limited Use requirements for restricted data.",
+      "evidence": "sourced",
+      "sources": [1, 5]
+    },
+    {
+      "title": "A permitted application type",
+      "detail": "Restricted Gmail scopes are allowed only for certain app types, defined on the Gmail API policy page. Google decides which type you are if it is unclear.",
+      "evidence": "sourced",
+      "sources": [0]
+    },
+    {
+      "title": "Annual CASA security assessment",
+      "detail": "Required when restricted data is stored on or passes through your servers, which is the case for any hosted agent. Assessment levels are risk-tiered (AL1/AL2). Passing earns a Letter of Validation.",
+      "evidence": "sourced",
+      "sources": [0, 4]
+    }
+  ],
+  "steps": [
+    {
+      "title": "Pick the narrowest scope",
+      "detail": "If the agent only sends mail, `gmail.send` (sensitive) avoids the security assessment entirely. Make this decision first, because it changes the timeline from days to weeks.",
+      "owner": "together",
+      "evidence": "sourced",
+      "sources": [0, 7]
+    },
+    {
+      "title": "Create project, consent screen and client",
+      "detail": "Google Cloud Console → new project → enable Gmail API → OAuth consent screen (External) → create a Web OAuth client with your redirect URIs.",
+      "owner": "you",
+      "evidence": "inferred",
+      "sources": []
+    },
+    {
+      "title": "Build and test with test users",
+      "detail": "Add up to 100 test users. Expect re-consent every 7 days while in Testing.",
+      "owner": "agent",
+      "evidence": "sourced",
+      "sources": [2]
+    },
+    {
+      "title": "Prepare verification materials",
+      "detail": "Homepage, privacy policy with Limited Use disclosure, per-scope justifications, and a demo video of the consent flow and every feature that uses each scope.",
+      "owner": "together",
+      "evidence": "sourced",
+      "sources": [1, 5]
+    },
+    {
+      "title": "Submit for verification",
+      "detail": "Consent screen → Submit for Verification. Answer the Trust & Safety emails quickly, because the timeline depends on how fast you respond.",
+      "owner": "you",
+      "evidence": "sourced",
+      "sources": [1]
+    },
+    {
+      "title": "Complete the CASA assessment (restricted only)",
+      "detail": "The final step of restricted review. Work with an approved assessor, fix any findings, and get the Letter of Validation. Repeat every year.",
+      "owner": "you",
+      "evidence": "sourced",
+      "sources": [4]
+    }
+  ],
+  "blockers": [
+    {
+      "problem": "Test users must reconnect every week",
+      "fix": "Expected in Testing mode (7-day token expiry). It only stops after verification, or with User Type 'Internal' for your own Workspace org.",
+      "evidence": "sourced",
+      "sources": [2, 3]
+    },
+    {
+      "problem": "Hit the 100-user cap",
+      "fix": "The cap applies for the lifetime of the project and cannot be reset. Submit for verification early, before you need the 101st user.",
+      "evidence": "sourced",
+      "sources": [2]
+    },
+    {
+      "problem": "Verification stalls waiting for CASA instructions",
+      "fix": "Developers report weeks of silence. Email the OAuth verification team, keep every thread, and budget extra time.",
+      "evidence": "sourced",
+      "sources": [6]
+    },
+    {
+      "problem": "Rejected for broad privacy-policy language",
+      "fix": "Google applies broad data terms to restricted data. Describe Gmail data use explicitly.",
+      "evidence": "sourced",
+      "sources": [1]
+    }
+  ],
+  "agentPlan": {
+    "canDo": [
+      "Map features to the minimal Gmail scopes and show the timeline impact",
+      "Draft privacy-policy Limited Use language and per-scope justifications",
+      "Write a demo-video script that shows every scope in use",
+      "Build and test the OAuth flow with test users"
+    ],
+    "youDo": [
+      "Create the Cloud project and consent screen (needs your Google account)",
+      "Verify domain ownership",
+      "Record and upload the demo video",
+      "Submit, respond to reviewers, and contract the CASA assessor"
+    ]
+  },
+  "technical": {
+    "authorizeUrl": "https://accounts.google.com/o/oauth2/v2/auth",
+    "tokenUrl": "https://oauth2.googleapis.com/token",
+    "discoveryUrl": "https://accounts.google.com/.well-known/openid-configuration",
+    "docsUrl": "https://developers.google.com/identity/protocols/oauth2/production-readiness/restricted-scope-verification",
+    "scopesNote": "Request `access_type=offline` for refresh tokens. Use incremental authorization to ask for restricted scopes only when a feature needs them.",
+    "tokenNote": "Testing mode: tokens expire 7 days after consent."
+  },
+  "sources": [
+    { "title": "Restricted scope verification", "url": "https://developers.google.com/identity/protocols/oauth2/production-readiness/restricted-scope-verification", "kind": "doc" },
+    { "title": "OAuth verification FAQ (timelines)", "url": "https://support.google.com/cloud/answer/13463817?hl=en", "kind": "doc" },
+    { "title": "Manage App Audience (test users, user cap)", "url": "https://support.google.com/cloud/answer/15549945?hl=en", "kind": "doc" },
+    { "title": "Production readiness overview", "url": "https://developers.google.com/identity/protocols/oauth2/production-readiness/overview", "kind": "doc" },
+    { "title": "Security Assessment (CASA)", "url": "https://support.google.com/cloud/answer/13465431?hl=en", "kind": "doc" },
+    { "title": "Verification requirements", "url": "https://support.google.com/cloud/answer/13464321", "kind": "doc" },
+    { "title": "Developer report: verification pending since August (Nov 2026)", "url": "https://discuss.google.dev/t/proveerai-oauth-verification-pending-since-august-28-no-trust-safety-email-or-status-update/408431", "kind": "doc" },
+    { "title": "Gmail API scopes", "url": "https://developers.google.com/workspace/gmail/api/auth/scopes", "kind": "doc" }
+  ],
+  "uncertain": [
+    "CASA assessment cost and tier assignment vary by app. Not verified.",
+    "Real-world restricted reviews often take longer than Google's 6-week estimate. The only evidence for that is one developer report.",
+    "Demo-video content rules are not on the FAQ page. The steps above reflect general practice."
+  ],
+  "verification": {
+    "checkedOn": "2026-12-07",
+    "notes": [
+      "Scope classifications copied from the Gmail API scopes page (fetched 2026-12-06).",
+      "Timeline table (2–3 business days / 10 business days / 6 weeks) taken from the OAuth verification FAQ, which says the times are not guaranteed.",
+      "Practical finding: only `gmail.send` lets an agent act on mail without the security assessment. Every read, draft or modify scope is restricted.",
+      "100-user lifetime cap and 7-day test token expiry confirmed on 'Manage App Audience'."
+    ]
+  }
+}

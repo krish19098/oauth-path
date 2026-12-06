@@ -1,0 +1,100 @@
+GitHub
+Slack
+Gmail
+LinkedIn
+Google Calendar
+Google Drive
+Google Sheets
+YouTube
+Microsoft Outlook
+Microsoft Teams
+OneDrive
+SharePoint
+Notion
+Asana
+Jira
+Confluence
+Trello
+Linear
+ClickUp
+Monday.com
+Airtable
+Salesforce
+HubSpot
+Pipedrive
+Zoho CRM
+Zendesk
+Intercom
+Freshdesk
+Front
+Help Scout
+Shopify
+Stripe
+PayPal
+Square
+QuickBooks
+Xero
+FreshBooks
+Gusto
+Rippling
+BambooHR
+Workday
+DocuSign
+Dropbox Sign
+Box
+Dropbox
+Figma
+Miro
+Canva
+Webflow
+WordPress.com
+Zoom
+Calendly
+Discord
+Twitter (X)
+Facebook
+Instagram
+TikTok
+Pinterest
+Reddit
+Twitch
+Spotify
+Strava
+Mailchimp
+SendGrid
+Klaviyo
+Typeform
+SurveyMonkey
+Google Analytics
+Google Ads
+Meta Ads
+LinkedIn Ads
+Amazon Seller Central
+eBay
+Etsy
+GitLab
+Bitbucket
+Vercel
+Netlify
+Heroku
+DigitalOcean
+Webex
+Sentry
+PagerDuty
+Datadog
+Okta
+Auth0
+Twilio
+RingCentral
+Dialpad
+Aircall
+Gong
+Outreach
+Salesloft
+Apollo.io
+Attio
+Close
+Coda
+Evernote
+Todoist
+Smartsheet
