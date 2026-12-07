@@ -20,10 +20,12 @@ interface Research {
   model: string;
 }
 
-/** Per-call timeout. Kept well under the 60s function limit so a fallback model still has time to run. */
-const CALL_TIMEOUT_MS = 25_000;
-/** Stop trying further fallbacks after this, leaving time to write and probe within the 60s limit. */
-const RESEARCH_BUDGET_MS = 30_000;
+/** Per-call timeout. Grounded search calls typically take 10–30s. */
+const CALL_TIMEOUT_MS = 45_000;
+/** Whole-run budget, under the route's 120s limit, leaving time for link checks and probes. */
+const RUN_BUDGET_MS = 95_000;
+/** Research stops trying fallbacks after this so the write step still has time. */
+const RESEARCH_BUDGET_MS = 55_000;
 
 /** User-facing message when every model is unavailable. Never exposes provider or config details. */
 export const BUSY_MESSAGE = "The research agent is busy right now. Try again in a minute, or open a guide from the library.";
@@ -153,10 +155,15 @@ async function geminiOnce(model: string, body: object): Promise<any> {
   const ctrl = new AbortController();
   const t = setTimeout(() => ctrl.abort(), CALL_TIMEOUT_MS);
   try {
+    // Gemini 2.5 "thinking" adds 10–30s and isn't needed for search-and-summarise; turn it off there.
+    // (Other model families use different thinking settings, so they get the request unchanged.)
+    const payload: any = model.startsWith("gemini-2.5")
+      ? { ...body, generationConfig: { ...(body as any).generationConfig, thinkingConfig: { thinkingBudget: 0 } } }
+      : body;
     const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
       method: "POST",
       headers: { "content-type": "application/json", "x-goog-api-key": key },
-      body: JSON.stringify(body),
+      body: JSON.stringify(payload),
       signal: ctrl.signal,
     });
     if (!r.ok) {
@@ -256,19 +263,19 @@ const titleFromUrl = (u: string) => {
   }
 };
 
-/** Search-grounded research, tool set narrowed on 400 (some models reject url_context). */
-async function groundedCall(app: string, deadline: number) {
-  const base = { contents: [{ role: "user", parts: [{ text: researchPrompt(app, true) }] }], generationConfig: { temperature: 1.0 } };
-  try {
-    return await gemini({ ...base, tools: [{ google_search: {} }, { url_context: {} }] }, deadline);
-  } catch (e: any) {
-    if (e?.status !== 400) throw e;
-    return gemini({ ...base, tools: [{ google_search: {} }] }, deadline);
-  }
+/**
+ * Search-grounded research. Google Search only: the url_context tool roughly doubled latency
+ * and quota use, which caused timeouts on the free tier.
+ */
+function groundedCall(app: string, deadline: number) {
+  return gemini(
+    { contents: [{ role: "user", parts: [{ text: researchPrompt(app, true) }] }], tools: [{ google_search: {} }], generationConfig: { temperature: 1.0 } },
+    deadline
+  );
 }
 
-async function researchGemini(app: string): Promise<Research> {
-  const deadline = Date.now() + RESEARCH_BUDGET_MS;
+async function researchGemini(app: string, runDeadline: number): Promise<Research> {
+  const deadline = Math.min(Date.now() + RESEARCH_BUDGET_MS, runDeadline);
   let call: { res: any; model: string };
   try {
     call = await groundedCall(app, deadline);
@@ -276,10 +283,10 @@ async function researchGemini(app: string): Promise<Research> {
     // No model could search (quota, access or timeouts). Fall back to model knowledge so the user still
     // gets a guide; every claim will be labelled "inferred" and the guide flagged as unsourced.
     console.warn(`[agent] grounded research unavailable, using model knowledge: ${(e as Error).message}`);
-    const { res, model } = await gemini({
-      contents: [{ role: "user", parts: [{ text: researchPrompt(app, false) }] }],
-      generationConfig: { temperature: 0.4 },
-    });
+    const { res, model } = await gemini(
+      { contents: [{ role: "user", parts: [{ text: researchPrompt(app, false) }] }], generationConfig: { temperature: 0.4 } },
+      runDeadline
+    );
     return { notes: geminiText(res), sources: [], detail: "Web search unavailable, so this used model knowledge only", model };
   }
 
@@ -361,11 +368,12 @@ export async function generateGuide(query: string, emit: Emit): Promise<Guide> {
   }
 
   const provider = activeProvider();
+  const runDeadline = Date.now() + RUN_BUDGET_MS;
 
   // 1. Research
   const researchLabel = provider === "gemini" ? "Searching and reading provider docs" : "Searching the web";
   emit({ type: "step", id: "research", label: researchLabel, status: "running" });
-  const research = provider === "gemini" ? await researchGemini(query) : await researchOllama(query);
+  const research = provider === "gemini" ? await researchGemini(query, runDeadline) : await researchOllama(query);
   emit({ type: "step", id: "research", label: researchLabel, status: research.sources.length ? "done" : "skipped", detail: research.detail });
 
   // 2. Link-check model-cited URLs so dead or invented links never reach the guide
@@ -386,7 +394,10 @@ export async function generateGuide(query: string, emit: Emit): Promise<Guide> {
   let text: string;
   let model = research.model;
   if (provider === "gemini") {
-    const out = await gemini({ contents: [{ role: "user", parts: [{ text: prompt }] }], generationConfig: { responseMimeType: "application/json", temperature: 0.2 } });
+    const out = await gemini(
+      { contents: [{ role: "user", parts: [{ text: prompt }] }], generationConfig: { responseMimeType: "application/json", temperature: 0.2 } },
+      runDeadline
+    );
     text = geminiText(out.res);
     model = out.model;
   } else {

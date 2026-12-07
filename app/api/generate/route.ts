@@ -3,7 +3,7 @@ import type { AgentEvent } from "@/lib/types";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-export const maxDuration = 60;
+export const maxDuration = 120; // Vercel Hobby allows up to 300s with Fluid Compute
 
 // Streams agent progress as NDJSON so the UI can show each step live.
 export async function POST(req: Request) {
