@@ -1,0 +1,201 @@
+{
+ "probes": [
+  {
+   "url": "https://slack.com/oauth/v2/authorize?client_id=oauthpath-probe&redirect_uri=https%3A%2F%2Fexample.com%2Fcallback&scope=chat:write",
+   "status": 200,
+   "observation": "No readable text (page is rendered by JavaScript).",
+   "checkedAt": "2026-12-07T20:45:31.457Z"
+  }
+ ],
+ "consulted": [],
+ "method": "curated",
+ "generatedAt": "2026-12-07T00:00:00.000Z",
+ "slug": "slack",
+ "app": "Slack",
+ "website": "slack.com",
+ "category": "Chat",
+ "summary": "Creating a Slack app and letting any workspace install it is self-serve and takes under an hour. The catch for agents: since May 2025, commercially distributed apps that are not in the Slack Marketplace get 1 request per minute on conversations.history and conversations.replies for new installs. Getting listed needs 10 active workspaces and a review of up to ~10 weeks.",
+ "difficulty": "moderate",
+ "difficultyReason": "Self-serve to build and distribute, but reading message history at useful rates needs Slack Marketplace approval.",
+ "time": {
+  "handsOn": "30–90 minutes",
+  "approvalWait": "None to distribute unlisted. Marketplace: up to 10 business days preliminary + up to 10 weeks functional review",
+  "total": "Same day for unlisted; ~2–3 months to Marketplace including getting 10 workspaces (estimate)"
+ },
+ "approval": {
+  "level": "optional",
+  "summary": "Public distribution is self-serve. Marketplace review is optional but needed for normal rate limits on message-history methods and for discoverability."
+ },
+ "prerequisites": [
+  "A Slack workspace you can install test apps to (a free workspace works)",
+  "HTTPS redirect URL on your domain",
+  "A list of the Slack features your agent needs (posting, reading channels, DMs, search)"
+ ],
+ "steps": [
+  {
+   "title": "Write the app manifest",
+   "detail": "Define name, bot scopes, redirect URLs, events and slash commands as a manifest so setup is reproducible. An agent can write and lint this.",
+   "owner": "agent",
+   "time": "15 min",
+   "link": "https://docs.slack.dev/reference/app-manifest"
+  },
+  {
+   "title": "Create the app from the manifest",
+   "detail": "api.slack.com/apps → Create New App → From a manifest → choose your dev workspace → paste manifest.",
+   "owner": "you",
+   "time": "5 min",
+   "link": "https://api.slack.com/apps"
+  },
+  {
+   "title": "Install to your workspace and test",
+   "detail": "Install the app, run the OAuth v2 flow end to end, and store the bot token per workspace (team_id).",
+   "owner": "agent",
+   "time": "30 min",
+   "link": "https://docs.slack.dev/authentication/installing-with-oauth"
+  },
+  {
+   "title": "Decide on token rotation",
+   "detail": "Without rotation, tokens do not expire. With rotation, access tokens expire every 12 hours and you must refresh; it cannot be turned off once enabled.",
+   "owner": "you",
+   "time": "5 min",
+   "link": "https://docs.slack.dev/authentication/using-token-rotation"
+  },
+  {
+   "title": "Activate public distribution",
+   "detail": "Manage Distribution → remove hard-coded information, confirm HTTPS redirect and state handling → Activate Public Distribution. Any workspace can now install via your Add to Slack link.",
+   "owner": "you",
+   "time": "10 min",
+   "link": ""
+  },
+  {
+   "title": "Get 10 active workspaces",
+   "detail": "Marketplace submission is blocked until the app is installed on 10+ workspaces active in the last 28 days.",
+   "owner": "you",
+   "time": "Days to weeks",
+   "link": ""
+  },
+  {
+   "title": "Submit to the Slack Marketplace",
+   "detail": "Provide listing details, scope justifications and test instructions. Only request scopes for features that already exist.",
+   "owner": "you",
+   "time": "1–2 hours",
+   "link": "https://docs.slack.dev/slack-marketplace/slack-marketplace-review-guide"
+  },
+  {
+   "title": "Slack review",
+   "detail": "Preliminary review (up to 10 business days), then functional review (up to 10 weeks for new apps). Resubmitting resets your place.",
+   "owner": "provider",
+   "time": "Up to ~12 weeks",
+   "link": ""
+  }
+ ],
+ "scopes": [
+  {
+   "scope": "chat:write",
+   "purpose": "Post messages as the bot",
+   "reviewImpact": "No review needed to use"
+  },
+  {
+   "scope": "channels:history / groups:history",
+   "purpose": "Read channel messages",
+   "reviewImpact": "Usable unlisted, but conversations.history is 1 req/min for new non-Marketplace installs"
+  },
+  {
+   "scope": "users:read",
+   "purpose": "Look up users",
+   "reviewImpact": "No review needed to use"
+  },
+  {
+   "scope": "search:read",
+   "purpose": "Search messages",
+   "reviewImpact": "Not permitted for Marketplace apps"
+  }
+ ],
+ "gotchas": [
+  {
+   "title": "1 request/minute on message history unless listed",
+   "detail": "For commercially distributed non-Marketplace apps, conversations.history and conversations.replies are limited to 1 request per minute with a max of 15 objects for new installations since May 29, 2025.",
+   "severity": "blocker",
+   "ifBlocked": "Apply for the Marketplace early; meanwhile use the Events API to receive messages as they happen instead of polling history. Internal (single-company) apps are not affected."
+  },
+  {
+   "title": "10 active workspaces before you can submit",
+   "detail": "Marketplace submission is blocked below 10 workspaces active in the past 28 days.",
+   "severity": "warning",
+   "ifBlocked": "Recruit design-partner workspaces while you build."
+  },
+  {
+   "title": "Scopes are frozen after listing",
+   "detail": "After publishing, changing scopes or features means resubmitting for review.",
+   "severity": "info",
+   "ifBlocked": "Plan the scope set for launch in one go."
+  },
+  {
+   "title": "Some scopes are not allowed in the Marketplace",
+   "detail": "Legacy and restricted scopes such as admin.*, search:read and triggers:* are not permitted.",
+   "severity": "info",
+   "ifBlocked": "Design features that do not depend on them, or keep that functionality in an internal app."
+  }
+ ],
+ "agentCanDo": [
+  "Write the app manifest with the minimum scopes",
+  "Implement OAuth v2 install flow and per-workspace token storage",
+  "Switch history reads to the Events API to live within unlisted limits",
+  "Draft Marketplace listing copy, scope justifications and test instructions"
+ ],
+ "youMustDo": [
+  "Create the app in your Slack account and accept the API terms",
+  "Activate public distribution",
+  "Recruit 10 active workspaces",
+  "Submit for Marketplace review and respond to reviewers"
+ ],
+ "endpoints": {
+  "authorize": "https://slack.com/oauth/v2/authorize",
+  "token": "https://slack.com/api/oauth.v2.access",
+  "console": "https://api.slack.com/apps",
+  "docs": "https://docs.slack.dev/authentication/installing-with-oauth"
+ },
+ "claims": [
+  {
+   "claim": "Non-Marketplace commercially distributed apps: conversations.history/replies limited to 1 request per minute and 15 objects for new installs since May 29, 2025; internal apps unaffected.",
+   "confidence": "documented",
+   "basis": "https://docs.slack.dev/changelog/2025/05/29/rate-limit-changes-for-non-marketplace-apps"
+  },
+  {
+   "claim": "Marketplace submission requires 10+ active workspaces; preliminary review up to 10 business days; functional review up to 10 weeks for new submissions.",
+   "confidence": "documented",
+   "basis": "https://docs.slack.dev/slack-marketplace/slack-marketplace-review-guide"
+  },
+  {
+   "claim": "Without token rotation, access tokens never expire; rotated tokens expire every 12 hours; rotation cannot be turned off.",
+   "confidence": "documented",
+   "basis": "https://docs.slack.dev/authentication/using-token-rotation"
+  },
+  {
+   "claim": "The OAuth v2 authorize endpoint is live; it returns a JavaScript-rendered page for an unknown client_id rather than an HTTP error.",
+   "confidence": "verified",
+   "basis": "Probe of https://slack.com/oauth/v2/authorize?client_id=oauthpath-probe"
+  }
+ ],
+ "uncertain": [
+  "Old blog posts and the legacy api.slack.com review guide give different review times; we used the current docs.slack.dev guide.",
+  "Not tested: Marketplace submission, and the exact error behaviour once the 1 req/min limit is hit."
+ ],
+ "sources": [
+  {
+   "title": "Rate limit changes for non-Marketplace apps",
+   "url": "https://docs.slack.dev/changelog/2025/05/29/rate-limit-changes-for-non-marketplace-apps",
+   "supports": "History rate limits"
+  },
+  {
+   "title": "Slack Marketplace review guide",
+   "url": "https://docs.slack.dev/slack-marketplace/slack-marketplace-review-guide",
+   "supports": "Install minimum, review timeline, scope rules"
+  },
+  {
+   "title": "Using token rotation",
+   "url": "https://docs.slack.dev/authentication/using-token-rotation",
+   "supports": "Token expiry"
+  }
+ ]
+}

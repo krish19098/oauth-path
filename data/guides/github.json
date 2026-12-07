@@ -1,0 +1,160 @@
+{
+ "probes": [],
+ "consulted": [],
+ "method": "curated",
+ "generatedAt": "2026-12-07T00:00:00.000Z",
+ "slug": "github",
+ "app": "GitHub",
+ "website": "github.com",
+ "category": "Dev tools",
+ "summary": "Fully self-serve with no review: you can register an app and have users connecting in about 15 minutes. The real decision is GitHub App vs OAuth App. For an agent, a GitHub App is usually better: fine-grained permissions, users pick which repositories, and short-lived tokens.",
+ "difficulty": "easy",
+ "difficultyReason": "No provider review for any use; only organization owners may need to approve access to their org.",
+ "time": {
+  "handsOn": "10–20 minutes",
+  "approvalWait": "None",
+  "total": "Under an hour"
+ },
+ "approval": {
+  "level": "none",
+  "summary": "GitHub does not review apps. Organizations with OAuth app access restrictions require an owner to approve your OAuth App; GitHub Apps needing org permissions need an owner to install them."
+ },
+ "prerequisites": [
+  "A GitHub account (personal or an organization you own, which should own the app)",
+  "Your callback URL(s)"
+ ],
+ "steps": [
+  {
+   "title": "Choose GitHub App or OAuth App",
+   "detail": "GitHub App: granular permissions, repo selection, up to 10 callback URLs, installation tokens expire in 1 hour. OAuth App: broad scopes (e.g. repo), one callback URL. GitHub recommends GitHub Apps unless you need enterprise-level resources.",
+   "owner": "agent",
+   "time": "10 min",
+   "link": "https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/differences-between-github-apps-and-oauth-apps"
+  },
+  {
+   "title": "Register the app",
+   "detail": "Settings → Developer settings → GitHub Apps (or OAuth Apps) → New. Set homepage, callback URL(s), permissions/scopes, and webhook URL if needed. Register under your organization so it outlives individual accounts.",
+   "owner": "you",
+   "time": "5 min",
+   "link": "https://github.com/settings/apps/new"
+  },
+  {
+   "title": "Generate secrets",
+   "detail": "Create a client secret (and, for GitHub Apps, a private key). Store them in your secrets manager.",
+   "owner": "you",
+   "time": "2 min",
+   "link": ""
+  },
+  {
+   "title": "Implement and test the flow",
+   "detail": "Web flow for browsers; device flow for CLIs (enable it in app settings). Use the state parameter and PKCE.",
+   "owner": "agent",
+   "time": "30–60 min",
+   "link": "https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps"
+  },
+  {
+   "title": "Optional: list on GitHub Marketplace",
+   "detail": "Only needed if you want discoverability or GitHub billing.",
+   "owner": "you",
+   "time": "Optional",
+   "link": ""
+  }
+ ],
+ "scopes": [
+  {
+   "scope": "repo (OAuth App)",
+   "purpose": "Full access to private repos",
+   "reviewImpact": "No review, but users and org owners see a broad grant"
+  },
+  {
+   "scope": "Contents: read (GitHub App)",
+   "purpose": "Read code in selected repos",
+   "reviewImpact": "No review"
+  },
+  {
+   "scope": "Issues / Pull requests: write (GitHub App)",
+   "purpose": "Comment, open PRs",
+   "reviewImpact": "No review"
+  }
+ ],
+ "gotchas": [
+  {
+   "title": "Org OAuth app access restrictions",
+   "detail": "If an organization has OAuth app access restrictions enabled, members cannot grant your OAuth App access to org data until an owner approves it.",
+   "severity": "warning",
+   "ifBlocked": "Use a GitHub App (not subject to org application policies) or tell users to request owner approval from the authorization screen."
+  },
+  {
+   "title": "OAuth App scopes are coarse",
+   "detail": "OAuth Apps cannot use granular permissions; issue/PR access typically needs the full repo scope.",
+   "severity": "info",
+   "ifBlocked": "Use a GitHub App if users will hesitate to grant full repo access."
+  },
+  {
+   "title": "Token expiry differs by app type",
+   "detail": "GitHub App user tokens expire after 8 hours with refresh tokens (6-month refresh lifetime). OAuth App tokens can now also be configured to expire.",
+   "severity": "info",
+   "ifBlocked": "Build refresh handling from day one; check the app's token-expiration setting."
+  }
+ ],
+ "agentCanDo": [
+  "Choose app type and minimum permissions",
+  "Generate the registration field values",
+  "Implement web and device flows, refresh handling and webhooks",
+  "Test end to end once you share the client ID"
+ ],
+ "youMustDo": [
+  "Register the app under your account/org",
+  "Generate and store the secrets and private key",
+  "Ask org owners to approve access where restrictions apply"
+ ],
+ "endpoints": {
+  "authorize": "https://github.com/login/oauth/authorize",
+  "token": "https://github.com/login/oauth/access_token",
+  "console": "https://github.com/settings/developers",
+  "docs": "https://docs.github.com/en/apps"
+ },
+ "claims": [
+  {
+   "claim": "GitHub recommends GitHub Apps over OAuth Apps except for enterprise-level resources.",
+   "confidence": "documented",
+   "basis": "https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/differences-between-github-apps-and-oauth-apps"
+  },
+  {
+   "claim": "GitHub Apps support up to 10 callback URLs.",
+   "confidence": "documented",
+   "basis": "https://docs.github.com/en/apps/creating-github-apps/registering-a-github-app/about-the-user-authorization-callback-url"
+  },
+  {
+   "claim": "Expiring user tokens last 8 hours; refresh tokens expire after 6 months without use.",
+   "confidence": "documented",
+   "basis": "https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps"
+  },
+  {
+   "claim": "OAuth App tokens share the user's 5,000 requests/hour limit.",
+   "confidence": "documented",
+   "basis": "https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/differences-between-github-apps-and-oauth-apps"
+  }
+ ],
+ "uncertain": [
+  "GitHub's docs now describe expiring tokens for OAuth Apps as an optional feature that recently shipped on GitHub.com; older guides say OAuth tokens never expire. Check your app's Optional features page.",
+  "Probes of github.com could not run from our build environment (its network blocks github.com); the deployed app can run them."
+ ],
+ "sources": [
+  {
+   "title": "Differences between GitHub Apps and OAuth apps",
+   "url": "https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/differences-between-github-apps-and-oauth-apps",
+   "supports": "App type choice, scopes, rate limits"
+  },
+  {
+   "title": "Authorizing OAuth apps",
+   "url": "https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps",
+   "supports": "Flows, token expiry, redirect rules"
+  },
+  {
+   "title": "About the user authorization callback URL",
+   "url": "https://docs.github.com/en/apps/creating-github-apps/registering-a-github-app/about-the-user-authorization-callback-url",
+   "supports": "10 callback URLs"
+  }
+ ]
+}

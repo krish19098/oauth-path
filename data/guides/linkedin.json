@@ -1,0 +1,198 @@
+{
+ "probes": [
+  {
+   "url": "https://www.linkedin.com/oauth/.well-known/openid-configuration",
+   "status": 200,
+   "observation": "Discovery document found. | issuer: https://www.linkedin.com/oauth | authorization_endpoint: https://www.linkedin.com/oauth/v2/authorization | token_endpoint: https://www.linkedin.com/oauth/v2/accessToken | no registration_endpoint (no dynamic client registration advertised) | scopes_supported (3): openid, profile, email",
+   "checkedAt": "2026-12-07T20:45:32.746Z"
+  },
+  {
+   "url": "https://www.linkedin.com/oauth/v2/authorization?response_type=code&client_id=oauthpath-probe&redirect_uri=https%3A%2F%2Fexample.com%2Fcallback&scope=openid",
+   "status": 200,
+   "observation": "Page title \"Authorize | LinkedIn\". Authorize | LinkedIn LinkedIn The passed in client_id is invalid \"oauthpath-probe\"",
+   "checkedAt": "2026-12-07T20:45:32.746Z"
+  }
+ ],
+ "consulted": [],
+ "method": "curated",
+ "generatedAt": "2026-12-07T00:00:00.000Z",
+ "slug": "linkedin",
+ "app": "LinkedIn",
+ "website": "linkedin.com",
+ "category": "Social",
+ "summary": "Two very different paths. Sign In with LinkedIn (OpenID Connect) and Share on LinkedIn (post as the member) are self-serve and work the same day. Almost everything else an agent might want, like company pages, ads, sales or recruiting data, needs approval to a partner program, and some programs are closed.",
+ "difficulty": "gated",
+ "difficultyReason": "Only sign-in and posting are open; most member and organization data requires partner approval.",
+ "time": {
+  "handsOn": "30–60 minutes for open products",
+  "approvalWait": "Open products: none. Partner programs: application review of unknown length",
+  "total": "Same day for sign-in/posting; weeks to months or never for partner data (estimate)"
+ },
+ "approval": {
+  "level": "partner-only",
+  "summary": "Open permissions (openid, profile, email, w_member_social) are added self-serve from the Products tab. Advertising, Sales Navigator, Talent and similar permissions require applying to a partner program."
+ },
+ "prerequisites": [
+  "A LinkedIn account",
+  "A LinkedIn Company Page to associate the app with (commonly required when creating an app; confirm in the portal)",
+  "HTTPS absolute redirect URL"
+ ],
+ "steps": [
+  {
+   "title": "Check whether your feature is in an open product",
+   "detail": "Open: Sign In with LinkedIn using OpenID Connect (profile, email) and Share on LinkedIn (w_member_social). If you need anything else, you are applying to a partner program.",
+   "owner": "agent",
+   "time": "10 min",
+   "link": "https://learn.microsoft.com/en-us/linkedin/shared/authentication/getting-access"
+  },
+  {
+   "title": "Create the app",
+   "detail": "linkedin.com/developers/apps → Create app, associate it with your Company Page, and complete page verification if prompted.",
+   "owner": "you",
+   "time": "10 min",
+   "link": "https://www.linkedin.com/developers/apps"
+  },
+  {
+   "title": "Add products",
+   "detail": "Products tab → add Sign In with LinkedIn using OpenID Connect and/or Share on LinkedIn.",
+   "owner": "you",
+   "time": "5 min",
+   "link": ""
+  },
+  {
+   "title": "Configure redirect URLs",
+   "detail": "Auth tab → add absolute HTTPS URLs (no #; query parameters are ignored).",
+   "owner": "you",
+   "time": "5 min",
+   "link": "https://learn.microsoft.com/en-us/linkedin/shared/authentication/authorization-code-flow"
+  },
+  {
+   "title": "Implement and test",
+   "detail": "Authorization code flow. Access tokens last 60 days; plan re-authorization because refresh tokens are only for approved partners.",
+   "owner": "agent",
+   "time": "30–60 min",
+   "link": ""
+  },
+  {
+   "title": "Apply to a partner program (if needed)",
+   "detail": "Products tab or the program's application page. Expect questions about your company and use case.",
+   "owner": "you",
+   "time": "1–2 hours",
+   "link": ""
+  },
+  {
+   "title": "LinkedIn partner review",
+   "detail": "No published timeline.",
+   "owner": "provider",
+   "time": "Unknown",
+   "link": ""
+  }
+ ],
+ "scopes": [
+  {
+   "scope": "openid profile email",
+   "purpose": "Sign in, name, photo, email",
+   "reviewImpact": "Open (self-serve)"
+  },
+  {
+   "scope": "w_member_social",
+   "purpose": "Post, comment, like as the member",
+   "reviewImpact": "Open (self-serve)"
+  },
+  {
+   "scope": "Advertising / Sales Navigator / Talent permissions",
+   "purpose": "Ads, CRM, recruiting data",
+   "reviewImpact": "Partner approval required"
+  },
+  {
+   "scope": "r_compliance / w_compliance",
+   "purpose": "Compliance archiving",
+   "reviewImpact": "Closed: cannot be requested"
+  }
+ ],
+ "gotchas": [
+  {
+   "title": "Most data is partner-only",
+   "detail": "Reading connections, messages or organization data is not available to self-serve apps.",
+   "severity": "blocker",
+   "ifBlocked": "Limit the agent to sign-in and posting, or apply to the relevant partner program early and have a fallback plan."
+  },
+  {
+   "title": "No refresh tokens for most apps",
+   "detail": "Access tokens last 60 days. Programmatic refresh tokens (1 year) are for approved partners only.",
+   "severity": "warning",
+   "ifBlocked": "Prompt users to reconnect before day 60; LinkedIn skips the consent screen if they are still logged in."
+  },
+  {
+   "title": "Changing scopes invalidates tokens",
+   "detail": "Requesting a different scope set invalidates the member's previous access tokens.",
+   "severity": "info",
+   "ifBlocked": "Request the full scope set once."
+  }
+ ],
+ "agentCanDo": [
+  "Map your features to open vs partner permissions",
+  "Implement OIDC sign-in and posting",
+  "Build a re-auth reminder before the 60-day expiry",
+  "Draft a partner application"
+ ],
+ "youMustDo": [
+  "Create the app and associate a Company Page",
+  "Add products and accept terms",
+  "Apply to partner programs and answer LinkedIn's questions"
+ ],
+ "endpoints": {
+  "authorize": "https://www.linkedin.com/oauth/v2/authorization",
+  "token": "https://www.linkedin.com/oauth/v2/accessToken",
+  "console": "https://www.linkedin.com/developers/apps",
+  "docs": "https://learn.microsoft.com/en-us/linkedin/shared/authentication/getting-access"
+ },
+ "claims": [
+  {
+   "claim": "Only openid/profile/email (Sign In with LinkedIn) and w_member_social (Share on LinkedIn) are open to all developers; most other permissions need approval.",
+   "confidence": "documented",
+   "basis": "https://learn.microsoft.com/en-us/linkedin/shared/authentication/getting-access"
+  },
+  {
+   "claim": "Access tokens have a 60-day lifespan; programmatic refresh tokens are for a limited set of partners.",
+   "confidence": "documented",
+   "basis": "https://learn.microsoft.com/en-us/linkedin/shared/authentication/authorization-code-flow"
+  },
+  {
+   "claim": "Redirect URLs must be absolute, cannot contain #, and query parameters are ignored.",
+   "confidence": "documented",
+   "basis": "https://learn.microsoft.com/en-us/linkedin/shared/authentication/authorization-code-flow"
+  },
+  {
+   "claim": "LinkedIn publishes an OIDC discovery document (scopes openid, profile, email; no dynamic client registration).",
+   "confidence": "verified",
+   "basis": "Probe of https://www.linkedin.com/oauth/.well-known/openid-configuration"
+  },
+  {
+   "claim": "The authorize endpoint rejects an unknown client_id with 'The passed in client_id is invalid'.",
+   "confidence": "verified",
+   "basis": "Probe of the authorize endpoint with client_id=oauthpath-probe"
+  }
+ ],
+ "uncertain": [
+  "Company Page association/verification requirement: widely reported and shown in the portal, but not confirmed on the doc pages we read.",
+  "Partner review timelines are not published."
+ ],
+ "sources": [
+  {
+   "title": "Getting access to LinkedIn APIs",
+   "url": "https://learn.microsoft.com/en-us/linkedin/shared/authentication/getting-access",
+   "supports": "Open vs partner permissions"
+  },
+  {
+   "title": "LinkedIn 3-legged OAuth flow",
+   "url": "https://learn.microsoft.com/en-us/linkedin/shared/authentication/authorization-code-flow",
+   "supports": "Token lifetime, redirect rules"
+  },
+  {
+   "title": "Programmatic refresh tokens",
+   "url": "https://learn.microsoft.com/en-us/linkedin/shared/authentication/programmatic-refresh-tokens",
+   "supports": "Refresh tokens for approved partners"
+  }
+ ]
+}
