@@ -1,0 +1,73 @@
+# OAuth Path
+
+**How long until your users can click "Connect"?**
+
+When an AI agent or SaaS product connects users' Gmail, Slack or GitHub accounts, the developer first registers an OAuth app with each provider, and sometimes waits weeks for review. OAuth Path tells a developer, for any app:
+
+- **how hard it is** (easy, moderate, hard or gated) and why
+- **how long it takes**: hands-on time, approval wait, and total
+- **the steps**, each marked *agent can do*, *you*, or *waiting on provider*
+- **the blockers and nuances** (scope tiers, user caps, rate limits, token expiry), each with *what to do if it blocks you*
+- **the evidence**: which claims were checked live, which come from official docs, and which are uncertain
+
+There are 5 hand-checked guides (Gmail, Slack, GitHub, Notion, LinkedIn), a library of 100 apps, and **live generation**: type any app name or website and an agent researches it in 2–4 minutes and writes a shareable guide.
+
+## Run it
+
+```bash
+npm install
+```
+
+```bash
+cp .env.example .env.local   # then set ANTHROPIC_API_KEY
+```
+
+```bash
+npm run dev
+```
+
+Open http://localhost:3000. Curated guides work without a key; live generation needs `ANTHROPIC_API_KEY`.
+
+**Deploy (Vercel):** import the repository, add `ANTHROPIC_API_KEY` as an environment variable, and deploy. The generate route sets `maxDuration = 300`, which Vercel's Fluid compute allows on all plans. `ANTHROPIC_MODEL` is optional (default `claude-opus-5-5`).
+
+**Re-run the live checks** for curated guides (writes results into `data/guides/*.json`):
+
+```bash
+npm run probe
+```
+
+## How it works
+
+```
+Browser ──POST /api/generate──► runAgent()  (lib/agent.ts)
+   ▲        NDJSON events          │  Claude + tools:
+   │  search / fetch / probe /      │   • web_search, web_fetch  (Anthropic-hosted)
+   │  thinking notes / guide        │   • probe_oauth_endpoint   (ours, lib/probe.ts)
+   └────────────────────────────────┘   • submit_guide           (strict JSON schema)
+```
+
+1. The agent searches the provider's developer docs, reads 3–5 official pages, and runs 2–4 **live probes**: the OIDC/OAuth discovery document, and the authorize endpoint with a fake `client_id` (to see whether it's live and how it rejects an unknown client).
+2. It finishes by calling `submit_guide`. The schema forces every guide into the same shape, and each claim carries a confidence label.
+3. The server attaches **ground truth it recorded itself**: the probe results and the list of URLs the agent actually opened. A cited source the agent never opened is flagged "(not opened during this run)".
+4. The page streams the agent's activity live, then renders the guide. **Copy link** packs the whole guide into the URL fragment, so a shared link works without a database. **Copy as Markdown** and **Download .md** let you paste the guide into a ticket, a doc, or another agent's prompt.
+
+Code map: `lib/agent.ts` (agent loop, prompt, schema), `lib/probe.ts` (safe HTTP checks), `lib/types.ts` (guide shape), `components/GuideView.tsx` (renders any guide), `data/guides/` (curated guides), `data/apps.json` (the 100-app library).
+
+## Key decisions
+
+- **Decisions before instructions.** The first screen answers "is this an hour or a quarter?": difficulty, time split into hands-on vs. waiting, and approval level. Click-by-click steps come after, because most developers are deciding *whether and when*, not just *how*.
+- **Who does what.** Every step is owned by the agent, the developer, or the provider. An agent can draft the privacy-policy section, scope justifications, demo-video script, app manifest, and the OAuth code. Only the developer can own accounts, verify domains, pay assessors, and submit. This is the assignment's "what an agent can do for me" question, answered step by step.
+- **Evidence is a first-class part of the guide.** There are three labels (verified live, documented in official docs, uncertain) and a separate "Not verified" list. Probes are run by our server rather than described by the model, so "verified" can't be invented.
+- **Read-only agent.** The agent never creates accounts or registers apps. Doing that needs the developer's identity, terms acceptance, and often payment. The probes give real "tested" signal without side effects at the provider: GET only, https only, public IPs only (SSRF guard), redirects not followed.
+- **5 curated guides chosen for range, not volume.** One per difficulty pattern: GitHub (self-serve), Notion (self-serve with a page-level access nuance), Slack (self-serve but rate-limited until Marketplace review), Gmail (mandatory verification plus a paid annual security assessment), LinkedIn (partner-gated). The other 95 library entries generate on demand. Pre-generating 95 unchecked guides would look complete while hiding unverified claims.
+- **Claude Opus 5.5** with adaptive thinking at medium effort: good research quality while staying within about 3 minutes. Server-side refusal fallback is on. If the API rejects that request shape (for example, with a different `ANTHROPIC_MODEL`), the agent retries once in a plainer compatible mode.
+- **The agent loop is ours (Messages API), not a hosted agent**, because it runs inside a single streaming web request and needs our own tool (the probe) executed on our server.
+
+## Limitations
+
+- **Live generation was only tested end to end against a mock Claude server** in the build environment, which can't hold an Anthropic key. The loop, streaming, probes, source cross-checks, compatible-mode retry, and the share/Markdown flows are verified. A real model run should be checked on first deploy. See [VERIFICATION.md](VERIFICATION.md).
+- **No real OAuth apps were created or submitted for review.** Every guide's "tested" signal comes from read-only probes plus official docs.
+- **Review times are mostly estimates.** Providers rarely publish them; guides say so in "uncertain".
+- **Generated guides are not stored.** They live in the link you copy. Very long guides make long URLs (typically 4–8 KB, which modern browsers handle).
+- **Cost:** a generated guide uses several searches, page fetches and model turns. Expect roughly $0.30–$1 per guide at Opus 5.5 prices. There is no rate limiting or caching per app yet; add both before a public launch.
+- Guides go stale. Each one shows its check date, and `npm run probe` refreshes curated probes.

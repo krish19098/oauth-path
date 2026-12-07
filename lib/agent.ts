@@ -157,6 +157,9 @@ export async function* runAgent(query: string): AsyncGenerator<AgentEvent> {
 
   yield { type: "status", message: `Starting research on "${query}"` };
 
+  // If the API rejects the full request shape on the first turn (e.g. a model without
+  // refusal fallbacks or strict tools), retry once in a plainer "compatible" mode.
+  let compatible = false;
   for (let turn = 0; turn < MAX_TURNS; turn++) {
     // Buffer events from stream callbacks; drained after each turn (and while waiting).
     const pending: AgentEvent[] = [];
@@ -165,11 +168,10 @@ export async function* runAgent(query: string): AsyncGenerator<AgentEvent> {
       max_tokens: 32000,
       system: SYSTEM,
       cache_control: { type: "ephemeral" },
-      thinking: { type: "adaptive", display: "summarized" },
-      output_config: { effort: "medium" },
-      tools: TOOLS,
+      ...(compatible ? {} : { thinking: { type: "adaptive" as const, display: "summarized" as const }, output_config: { effort: "medium" as const } }),
+      tools: compatible ? TOOLS.map((t) => ("strict" in t ? { ...t, strict: false } : t)) : TOOLS,
       messages,
-      ...(FALLBACK_MODELS.has(MODEL) ? { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" as const } : {}),
+      ...(!compatible && FALLBACK_MODELS.has(MODEL) ? { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" as const } : {}),
     });
 
     stream.on("contentBlock", (block) => {
@@ -191,10 +193,20 @@ export async function* runAgent(query: string): AsyncGenerator<AgentEvent> {
     // Drain events while the turn streams, so the UI moves during long server-tool turns.
     const done = stream.finalMessage();
     let message: Anthropic.Beta.BetaMessage | undefined;
-    while (!message) {
-      const tick = await Promise.race([done, new Promise<null>((r) => setTimeout(() => r(null), 400))]);
-      while (pending.length) yield pending.shift()!;
-      if (tick) message = tick;
+    try {
+      while (!message) {
+        const tick = await Promise.race([done, new Promise<null>((r) => setTimeout(() => r(null), 400))]);
+        while (pending.length) yield pending.shift()!;
+        if (tick) message = tick;
+      }
+    } catch (err) {
+      if (turn === 0 && !compatible && err instanceof Anthropic.BadRequestError) {
+        console.warn("Retrying in compatible mode:", err.message);
+        compatible = true;
+        turn--;
+        continue;
+      }
+      throw err;
     }
 
     if (message.stop_reason === "refusal") {
