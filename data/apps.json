@@ -1,0 +1,602 @@
+[
+ {
+  "name": "Gmail",
+  "website": "gmail.com",
+  "category": "Email",
+  "slug": "gmail"
+ },
+ {
+  "name": "Google Calendar",
+  "website": "calendar.google.com",
+  "category": "Calendar",
+  "slug": "google-calendar"
+ },
+ {
+  "name": "Google Drive",
+  "website": "drive.google.com",
+  "category": "Files",
+  "slug": "google-drive"
+ },
+ {
+  "name": "Google Sheets",
+  "website": "sheets.google.com",
+  "category": "Productivity",
+  "slug": "google-sheets"
+ },
+ {
+  "name": "Outlook / Microsoft 365",
+  "website": "outlook.com",
+  "category": "Email",
+  "slug": "outlook-microsoft-365"
+ },
+ {
+  "name": "Microsoft Teams",
+  "website": "teams.microsoft.com",
+  "category": "Chat",
+  "slug": "microsoft-teams"
+ },
+ {
+  "name": "OneDrive",
+  "website": "onedrive.com",
+  "category": "Files",
+  "slug": "onedrive"
+ },
+ {
+  "name": "Slack",
+  "website": "slack.com",
+  "category": "Chat",
+  "slug": "slack"
+ },
+ {
+  "name": "Discord",
+  "website": "discord.com",
+  "category": "Chat",
+  "slug": "discord"
+ },
+ {
+  "name": "Zoom",
+  "website": "zoom.us",
+  "category": "Meetings",
+  "slug": "zoom"
+ },
+ {
+  "name": "GitHub",
+  "website": "github.com",
+  "category": "Dev tools",
+  "slug": "github"
+ },
+ {
+  "name": "GitLab",
+  "website": "gitlab.com",
+  "category": "Dev tools",
+  "slug": "gitlab"
+ },
+ {
+  "name": "Bitbucket",
+  "website": "bitbucket.org",
+  "category": "Dev tools",
+  "slug": "bitbucket"
+ },
+ {
+  "name": "Jira",
+  "website": "atlassian.com/software/jira",
+  "category": "Project management",
+  "slug": "jira"
+ },
+ {
+  "name": "Confluence",
+  "website": "atlassian.com/software/confluence",
+  "category": "Docs",
+  "slug": "confluence"
+ },
+ {
+  "name": "Linear",
+  "website": "linear.app",
+  "category": "Project management",
+  "slug": "linear"
+ },
+ {
+  "name": "Asana",
+  "website": "asana.com",
+  "category": "Project management",
+  "slug": "asana"
+ },
+ {
+  "name": "Trello",
+  "website": "trello.com",
+  "category": "Project management",
+  "slug": "trello"
+ },
+ {
+  "name": "Monday.com",
+  "website": "monday.com",
+  "category": "Project management",
+  "slug": "monday-com"
+ },
+ {
+  "name": "ClickUp",
+  "website": "clickup.com",
+  "category": "Project management",
+  "slug": "clickup"
+ },
+ {
+  "name": "Notion",
+  "website": "notion.so",
+  "category": "Docs",
+  "slug": "notion"
+ },
+ {
+  "name": "Airtable",
+  "website": "airtable.com",
+  "category": "Database",
+  "slug": "airtable"
+ },
+ {
+  "name": "Coda",
+  "website": "coda.io",
+  "category": "Docs",
+  "slug": "coda"
+ },
+ {
+  "name": "Dropbox",
+  "website": "dropbox.com",
+  "category": "Files",
+  "slug": "dropbox"
+ },
+ {
+  "name": "Box",
+  "website": "box.com",
+  "category": "Files",
+  "slug": "box"
+ },
+ {
+  "name": "Salesforce",
+  "website": "salesforce.com",
+  "category": "CRM",
+  "slug": "salesforce"
+ },
+ {
+  "name": "HubSpot",
+  "website": "hubspot.com",
+  "category": "CRM",
+  "slug": "hubspot"
+ },
+ {
+  "name": "Pipedrive",
+  "website": "pipedrive.com",
+  "category": "CRM",
+  "slug": "pipedrive"
+ },
+ {
+  "name": "Zoho CRM",
+  "website": "zoho.com/crm",
+  "category": "CRM",
+  "slug": "zoho-crm"
+ },
+ {
+  "name": "Close",
+  "website": "close.com",
+  "category": "CRM",
+  "slug": "close"
+ },
+ {
+  "name": "Attio",
+  "website": "attio.com",
+  "category": "CRM",
+  "slug": "attio"
+ },
+ {
+  "name": "Intercom",
+  "website": "intercom.com",
+  "category": "Support",
+  "slug": "intercom"
+ },
+ {
+  "name": "Zendesk",
+  "website": "zendesk.com",
+  "category": "Support",
+  "slug": "zendesk"
+ },
+ {
+  "name": "Freshdesk",
+  "website": "freshdesk.com",
+  "category": "Support",
+  "slug": "freshdesk"
+ },
+ {
+  "name": "Front",
+  "website": "front.com",
+  "category": "Support",
+  "slug": "front"
+ },
+ {
+  "name": "Help Scout",
+  "website": "helpscout.com",
+  "category": "Support",
+  "slug": "help-scout"
+ },
+ {
+  "name": "Stripe",
+  "website": "stripe.com",
+  "category": "Payments",
+  "slug": "stripe"
+ },
+ {
+  "name": "PayPal",
+  "website": "paypal.com",
+  "category": "Payments",
+  "slug": "paypal"
+ },
+ {
+  "name": "Square",
+  "website": "squareup.com",
+  "category": "Payments",
+  "slug": "square"
+ },
+ {
+  "name": "QuickBooks Online",
+  "website": "quickbooks.intuit.com",
+  "category": "Accounting",
+  "slug": "quickbooks-online"
+ },
+ {
+  "name": "Xero",
+  "website": "xero.com",
+  "category": "Accounting",
+  "slug": "xero"
+ },
+ {
+  "name": "FreshBooks",
+  "website": "freshbooks.com",
+  "category": "Accounting",
+  "slug": "freshbooks"
+ },
+ {
+  "name": "Shopify",
+  "website": "shopify.com",
+  "category": "E-commerce",
+  "slug": "shopify"
+ },
+ {
+  "name": "BigCommerce",
+  "website": "bigcommerce.com",
+  "category": "E-commerce",
+  "slug": "bigcommerce"
+ },
+ {
+  "name": "Etsy",
+  "website": "etsy.com",
+  "category": "E-commerce",
+  "slug": "etsy"
+ },
+ {
+  "name": "Amazon Selling Partner",
+  "website": "sellercentral.amazon.com",
+  "category": "E-commerce",
+  "slug": "amazon-selling-partner"
+ },
+ {
+  "name": "eBay",
+  "website": "ebay.com",
+  "category": "E-commerce",
+  "slug": "ebay"
+ },
+ {
+  "name": "Mailchimp",
+  "website": "mailchimp.com",
+  "category": "Marketing",
+  "slug": "mailchimp"
+ },
+ {
+  "name": "Klaviyo",
+  "website": "klaviyo.com",
+  "category": "Marketing",
+  "slug": "klaviyo"
+ },
+ {
+  "name": "Constant Contact",
+  "website": "constantcontact.com",
+  "category": "Marketing",
+  "slug": "constant-contact"
+ },
+ {
+  "name": "Calendly",
+  "website": "calendly.com",
+  "category": "Scheduling",
+  "slug": "calendly"
+ },
+ {
+  "name": "Cal.com",
+  "website": "cal.com",
+  "category": "Scheduling",
+  "slug": "cal-com"
+ },
+ {
+  "name": "DocuSign",
+  "website": "docusign.com",
+  "category": "Documents",
+  "slug": "docusign"
+ },
+ {
+  "name": "Dropbox Sign",
+  "website": "sign.dropbox.com",
+  "category": "Documents",
+  "slug": "dropbox-sign"
+ },
+ {
+  "name": "PandaDoc",
+  "website": "pandadoc.com",
+  "category": "Documents",
+  "slug": "pandadoc"
+ },
+ {
+  "name": "Figma",
+  "website": "figma.com",
+  "category": "Design",
+  "slug": "figma"
+ },
+ {
+  "name": "Canva",
+  "website": "canva.com",
+  "category": "Design",
+  "slug": "canva"
+ },
+ {
+  "name": "Miro",
+  "website": "miro.com",
+  "category": "Whiteboard",
+  "slug": "miro"
+ },
+ {
+  "name": "Webflow",
+  "website": "webflow.com",
+  "category": "Website",
+  "slug": "webflow"
+ },
+ {
+  "name": "WordPress.com",
+  "website": "wordpress.com",
+  "category": "Website",
+  "slug": "wordpress-com"
+ },
+ {
+  "name": "LinkedIn",
+  "website": "linkedin.com",
+  "category": "Social",
+  "slug": "linkedin"
+ },
+ {
+  "name": "X (Twitter)",
+  "website": "x.com",
+  "category": "Social",
+  "slug": "x-twitter"
+ },
+ {
+  "name": "Facebook (Meta)",
+  "website": "facebook.com",
+  "category": "Social",
+  "slug": "facebook-meta"
+ },
+ {
+  "name": "Instagram",
+  "website": "instagram.com",
+  "category": "Social",
+  "slug": "instagram"
+ },
+ {
+  "name": "TikTok",
+  "website": "tiktok.com",
+  "category": "Social",
+  "slug": "tiktok"
+ },
+ {
+  "name": "YouTube",
+  "website": "youtube.com",
+  "category": "Video",
+  "slug": "youtube"
+ },
+ {
+  "name": "Reddit",
+  "website": "reddit.com",
+  "category": "Social",
+  "slug": "reddit"
+ },
+ {
+  "name": "Pinterest",
+  "website": "pinterest.com",
+  "category": "Social",
+  "slug": "pinterest"
+ },
+ {
+  "name": "Spotify",
+  "website": "spotify.com",
+  "category": "Media",
+  "slug": "spotify"
+ },
+ {
+  "name": "Twitch",
+  "website": "twitch.tv",
+  "category": "Media",
+  "slug": "twitch"
+ },
+ {
+  "name": "Strava",
+  "website": "strava.com",
+  "category": "Fitness",
+  "slug": "strava"
+ },
+ {
+  "name": "Fitbit",
+  "website": "fitbit.com",
+  "category": "Health",
+  "slug": "fitbit"
+ },
+ {
+  "name": "Oura",
+  "website": "ouraring.com",
+  "category": "Health",
+  "slug": "oura"
+ },
+ {
+  "name": "Withings",
+  "website": "withings.com",
+  "category": "Health",
+  "slug": "withings"
+ },
+ {
+  "name": "Google Ads",
+  "website": "ads.google.com",
+  "category": "Advertising",
+  "slug": "google-ads"
+ },
+ {
+  "name": "Meta Ads",
+  "website": "business.facebook.com",
+  "category": "Advertising",
+  "slug": "meta-ads"
+ },
+ {
+  "name": "LinkedIn Ads",
+  "website": "business.linkedin.com",
+  "category": "Advertising",
+  "slug": "linkedin-ads"
+ },
+ {
+  "name": "Google Analytics",
+  "website": "analytics.google.com",
+  "category": "Analytics",
+  "slug": "google-analytics"
+ },
+ {
+  "name": "Mixpanel",
+  "website": "mixpanel.com",
+  "category": "Analytics",
+  "slug": "mixpanel"
+ },
+ {
+  "name": "Amplitude",
+  "website": "amplitude.com",
+  "category": "Analytics",
+  "slug": "amplitude"
+ },
+ {
+  "name": "Snowflake",
+  "website": "snowflake.com",
+  "category": "Data",
+  "slug": "snowflake"
+ },
+ {
+  "name": "Databricks",
+  "website": "databricks.com",
+  "category": "Data",
+  "slug": "databricks"
+ },
+ {
+  "name": "Okta",
+  "website": "okta.com",
+  "category": "Identity",
+  "slug": "okta"
+ },
+ {
+  "name": "Auth0",
+  "website": "auth0.com",
+  "category": "Identity",
+  "slug": "auth0"
+ },
+ {
+  "name": "Gusto",
+  "website": "gusto.com",
+  "category": "HR",
+  "slug": "gusto"
+ },
+ {
+  "name": "BambooHR",
+  "website": "bamboohr.com",
+  "category": "HR",
+  "slug": "bamboohr"
+ },
+ {
+  "name": "Rippling",
+  "website": "rippling.com",
+  "category": "HR",
+  "slug": "rippling"
+ },
+ {
+  "name": "Workday",
+  "website": "workday.com",
+  "category": "HR",
+  "slug": "workday"
+ },
+ {
+  "name": "Greenhouse",
+  "website": "greenhouse.io",
+  "category": "Recruiting",
+  "slug": "greenhouse"
+ },
+ {
+  "name": "Lever",
+  "website": "lever.co",
+  "category": "Recruiting",
+  "slug": "lever"
+ },
+ {
+  "name": "Typeform",
+  "website": "typeform.com",
+  "category": "Forms",
+  "slug": "typeform"
+ },
+ {
+  "name": "SurveyMonkey",
+  "website": "surveymonkey.com",
+  "category": "Forms",
+  "slug": "surveymonkey"
+ },
+ {
+  "name": "Todoist",
+  "website": "todoist.com",
+  "category": "Productivity",
+  "slug": "todoist"
+ },
+ {
+  "name": "Evernote",
+  "website": "evernote.com",
+  "category": "Docs",
+  "slug": "evernote"
+ },
+ {
+  "name": "Smartsheet",
+  "website": "smartsheet.com",
+  "category": "Productivity",
+  "slug": "smartsheet"
+ },
+ {
+  "name": "Vercel",
+  "website": "vercel.com",
+  "category": "Dev tools",
+  "slug": "vercel"
+ },
+ {
+  "name": "Heroku",
+  "website": "heroku.com",
+  "category": "Dev tools",
+  "slug": "heroku"
+ },
+ {
+  "name": "DigitalOcean",
+  "website": "digitalocean.com",
+  "category": "Dev tools",
+  "slug": "digitalocean"
+ },
+ {
+  "name": "Sentry",
+  "website": "sentry.io",
+  "category": "Dev tools",
+  "slug": "sentry"
+ },
+ {
+  "name": "PagerDuty",
+  "website": "pagerduty.com",
+  "category": "Dev tools",
+  "slug": "pagerduty"
+ }
+]

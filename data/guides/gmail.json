@@ -1,0 +1,284 @@
+{
+ "probes": [
+  {
+   "url": "https://accounts.google.com/.well-known/openid-configuration",
+   "status": 200,
+   "observation": "Discovery document found. | issuer: https://accounts.google.com | authorization_endpoint: https://accounts.google.com/o/oauth2/v2/auth | token_endpoint: https://oauth2.googleapis.com/token | no registration_endpoint (no dynamic client registration advertised) | scopes_supported (3): openid, email, profile | grant_types_supported (4): authorization_code, refresh_token, urn:ietf:params:oauth:grant-type:device_code, urn:ietf:params:oauth:grant-type:jwt-bearer | code_challenge_methods_supported (2): plain, S256 | token_endpoint_auth_methods_supported (2): client_secret_post, client_secret_basic",
+   "checkedAt": "2026-12-07T20:45:31.014Z"
+  },
+  {
+   "url": "https://accounts.google.com/o/oauth2/v2/auth?client_id=oauthpath-probe&redirect_uri=https%3A%2F%2Fexample.com%2Fcallback&response_type=code&scope=https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fgmail.readonly",
+   "status": 302,
+   "observation": "Redirects to https://accounts.google.com/signin/oauth/error",
+   "checkedAt": "2026-12-07T20:45:31.019Z"
+  }
+ ],
+ "consulted": [],
+ "method": "curated",
+ "generatedAt": "2026-12-07T00:00:00.000Z",
+ "slug": "gmail",
+ "app": "Gmail",
+ "website": "gmail.com",
+ "category": "Email",
+ "summary": "You can build and test in an hour with up to 100 test users. Production access depends on your scopes: read access to mail (gmail.readonly, gmail.modify, gmail.metadata) is restricted and needs Google verification plus an annual third-party security assessment (CASA). Send-only (gmail.send) is sensitive: verification, no assessment.",
+ "difficulty": "hard",
+ "difficultyReason": "Restricted Gmail scopes need Google verification plus a paid annual security assessment before more than 100 users can connect.",
+ "time": {
+  "handsOn": "2–4 hours to build and test; 1–2 days to prepare the verification package",
+  "approvalWait": "Sensitive scopes: days to a few weeks. Restricted scopes: several weeks including the security assessment (estimate)",
+  "total": "Send-only: ~1–3 weeks. Reading mail: ~4–8+ weeks (estimate)"
+ },
+ "approval": {
+  "level": "required-for-production",
+  "summary": "Apps using sensitive or restricted scopes must pass Google OAuth verification to leave the 100-user cap. Restricted scopes also require a CASA security assessment, renewed every year."
+ },
+ "prerequisites": [
+  "Google Cloud project (free) and a Google account that will own it",
+  "A domain you control, verified in Google Search Console (homepage and privacy policy must be on it)",
+  "Public homepage and privacy policy that explains how you use Google user data and states compliance with the Limited Use requirements",
+  "Support email and app logo",
+  "A list of the exact Gmail features your agent needs, to choose the narrowest scopes"
+ ],
+ "steps": [
+  {
+   "title": "Choose the narrowest scopes",
+   "detail": "Map each agent feature to a scope. If you only send mail, use gmail.send (sensitive). Reading or triaging mail needs gmail.readonly/modify (restricted). gmail.labels is non-sensitive. This choice decides whether you need the security assessment.",
+   "owner": "agent",
+   "time": "15 min",
+   "link": "https://developers.google.com/workspace/gmail/api/auth/scopes"
+  },
+  {
+   "title": "Create a Google Cloud project and enable the Gmail API",
+   "detail": "console.cloud.google.com → New project → APIs & Services → Library → Gmail API → Enable.",
+   "owner": "you",
+   "time": "5 min",
+   "link": "https://console.cloud.google.com/"
+  },
+  {
+   "title": "Configure the consent screen (Google Auth Platform)",
+   "detail": "Branding: app name, logo, support email, homepage, privacy policy, authorized domain. Audience: External. Data access: add your scopes. Add test users (your team).",
+   "owner": "you",
+   "time": "20 min",
+   "link": "https://console.cloud.google.com/auth/branding"
+  },
+  {
+   "title": "Create an OAuth client ID",
+   "detail": "Clients → Create client → Web application. Add your exact redirect URIs (production and local). Store the client secret in your secrets manager, not in code.",
+   "owner": "you",
+   "time": "5 min",
+   "link": "https://console.cloud.google.com/auth/clients"
+  },
+  {
+   "title": "Build and test in Testing mode",
+   "detail": "Implement the authorization code flow with access_type=offline to get refresh tokens. In Testing mode refresh tokens for non-basic scopes expire after 7 days, so re-auth during testing is expected.",
+   "owner": "agent",
+   "time": "1–3 hours",
+   "link": "https://developers.google.com/identity/protocols/oauth2/web-server"
+  },
+  {
+   "title": "Prepare the verification package",
+   "detail": "Privacy policy with a Limited Use disclosure, a written justification per scope, and a demo video (unlisted YouTube) showing the consent screen, the client ID in the URL, and each scope in use. An agent can draft the policy section, justifications and video script.",
+   "owner": "agent",
+   "time": "2–6 hours",
+   "link": "https://support.google.com/cloud/answer/13464321"
+  },
+  {
+   "title": "Verify domain ownership",
+   "detail": "Verify the homepage domain in Google Search Console with an account that is an owner/editor of the Cloud project.",
+   "owner": "you",
+   "time": "15 min",
+   "link": "https://search.google.com/search-console"
+  },
+  {
+   "title": "Publish to production and submit for verification",
+   "detail": "Audience → Publish app, then submit verification from the Verification Center. Answer Google's follow-up emails quickly; slow replies are the common cause of long waits.",
+   "owner": "you",
+   "time": "30 min",
+   "link": "https://support.google.com/cloud/answer/13463073"
+  },
+  {
+   "title": "Google review",
+   "detail": "Google reviews branding and scope use. Sensitive scopes finish here.",
+   "owner": "provider",
+   "time": "Days to weeks (not published)",
+   "link": ""
+  },
+  {
+   "title": "Security assessment (restricted scopes only)",
+   "detail": "Google assigns an assurance level and you complete a CASA assessment with an authorized assessor (fees apply, paid by you). Must be revalidated every year.",
+   "owner": "provider",
+   "time": "Weeks (estimate)",
+   "link": "https://support.google.com/cloud/answer/13465431"
+  }
+ ],
+ "scopes": [
+  {
+   "scope": "gmail.labels",
+   "purpose": "Create/rename labels",
+   "reviewImpact": "Non-sensitive: no verification for scope"
+  },
+  {
+   "scope": "gmail.send",
+   "purpose": "Send mail as the user",
+   "reviewImpact": "Sensitive: verification, no security assessment"
+  },
+  {
+   "scope": "gmail.readonly",
+   "purpose": "Read messages and settings",
+   "reviewImpact": "Restricted: verification + annual CASA assessment"
+  },
+  {
+   "scope": "gmail.metadata",
+   "purpose": "Headers and labels, no bodies",
+   "reviewImpact": "Restricted: verification + annual CASA assessment"
+  },
+  {
+   "scope": "gmail.compose",
+   "purpose": "Drafts and send",
+   "reviewImpact": "Restricted"
+  },
+  {
+   "scope": "gmail.modify",
+   "purpose": "Read, label, send, trash",
+   "reviewImpact": "Restricted"
+  },
+  {
+   "scope": "https://mail.google.com/",
+   "purpose": "Full access incl. permanent delete",
+   "reviewImpact": "Restricted; only request if you must permanently delete"
+  }
+ ],
+ "gotchas": [
+  {
+   "title": "Restricted scopes mean an annual paid assessment",
+   "detail": "Any scope that reads mail content or metadata is restricted. Budget for the CASA assessment every year.",
+   "severity": "blocker",
+   "ifBlocked": "Ship a send-only or label-only version first (gmail.send / gmail.labels) while restricted verification runs, or narrow the feature so it does not read mail."
+  },
+  {
+   "title": "Unverified apps stop at 100 users",
+   "detail": "Until verification passes, the app shows an unverified-app screen and is limited to 100 new users in total.",
+   "severity": "blocker",
+   "ifBlocked": "Use this window for design partners; submit verification as soon as your homepage and privacy policy are live."
+  },
+  {
+   "title": "Testing-mode refresh tokens expire in 7 days",
+   "detail": "In Testing status, refresh tokens for anything beyond basic profile scopes expire after 7 days.",
+   "severity": "warning",
+   "ifBlocked": "Expected during development. Move to In production (even before verification completes) for long-lived tokens with your test users."
+  },
+  {
+   "title": "No training generalized AI models on user data",
+   "detail": "Google's Workspace API user data policy forbids using the data to create, train or improve AI/ML models beyond that user's personalized model.",
+   "severity": "warning",
+   "ifBlocked": "State in your privacy policy that Gmail data is not used to train shared models, and make sure your LLM provider terms match (no training on API inputs)."
+  },
+  {
+   "title": "100 refresh tokens per account per client",
+   "detail": "Google keeps at most 100 refresh tokens per Google Account per client ID and silently revokes the oldest.",
+   "severity": "info",
+   "ifBlocked": "Store one refresh token per user/connection and reuse it instead of re-authorizing repeatedly."
+  },
+  {
+   "title": "Changing scopes later restarts review",
+   "detail": "Adding a scope after verification requires submitting again.",
+   "severity": "info",
+   "ifBlocked": "Request every scope you will need at launch in one submission, but no more."
+  }
+ ],
+ "agentCanDo": [
+  "Pick the minimum scopes for your features and explain the review impact",
+  "Draft the privacy policy Limited Use section and per-scope justifications",
+  "Write the demo video script and shot list",
+  "Generate the consent-screen field values and redirect URIs",
+  "Implement and test the OAuth flow once you provide a client ID",
+  "Track Google's review emails and draft replies"
+ ],
+ "youMustDo": [
+  "Own the Google Cloud project and accept Google's terms",
+  "Verify your domain in Search Console",
+  "Record the demo video and submit verification",
+  "Choose and pay a CASA assessor for restricted scopes",
+  "Keep the client secret in your secrets manager"
+ ],
+ "endpoints": {
+  "authorize": "https://accounts.google.com/o/oauth2/v2/auth",
+  "token": "https://oauth2.googleapis.com/token",
+  "console": "https://console.cloud.google.com/auth/overview",
+  "docs": "https://developers.google.com/workspace/gmail/api/auth/scopes"
+ },
+ "claims": [
+  {
+   "claim": "gmail.readonly, gmail.modify, gmail.compose, gmail.metadata and mail.google.com are restricted; gmail.send is sensitive; gmail.labels is non-sensitive.",
+   "confidence": "documented",
+   "basis": "https://developers.google.com/workspace/gmail/api/auth/scopes"
+  },
+  {
+   "claim": "Restricted scopes require an annual security assessment by a Google-empanelled assessor.",
+   "confidence": "documented",
+   "basis": "https://support.google.com/cloud/answer/13465431"
+  },
+  {
+   "claim": "Unverified apps are limited to 100 new users after showing the unverified-app screen.",
+   "confidence": "documented",
+   "basis": "https://support.google.com/cloud/answer/7454865"
+  },
+  {
+   "claim": "Testing-status projects get refresh tokens that expire in 7 days (basic identity scopes exempt).",
+   "confidence": "documented",
+   "basis": "https://developers.google.com/identity/protocols/oauth2"
+  },
+  {
+   "claim": "Workspace API data may not be used to train AI/ML models beyond the user's personalized model.",
+   "confidence": "documented",
+   "basis": "https://developers.google.com/workspace/workspace-api-user-data-developer-policy"
+  },
+  {
+   "claim": "Google's authorization server is live, publishes discovery metadata, supports PKCE (S256) and has no dynamic client registration.",
+   "confidence": "verified",
+   "basis": "Probe of https://accounts.google.com/.well-known/openid-configuration"
+  },
+  {
+   "claim": "An unknown client_id is rejected before any login with a redirect to Google's OAuth error page.",
+   "confidence": "verified",
+   "basis": "Probe of the authorize endpoint with client_id=oauthpath-probe"
+  }
+ ],
+ "uncertain": [
+  "Review durations: Google does not publish timelines on the pages checked. Third-party summaries cite 2–3 weeks for some assessment levels and assessor fees of roughly $500–$4,500; treat as estimates.",
+  "CASA naming changed: Google's page now describes assurance levels AL1/AL2 rather than the 'Tier 2/Tier 3' wording many blog posts use.",
+  "Not tested: an actual verification submission (needs a real app, domain and video)."
+ ],
+ "sources": [
+  {
+   "title": "Gmail API scopes",
+   "url": "https://developers.google.com/workspace/gmail/api/auth/scopes",
+   "supports": "Scope sensitivity classification"
+  },
+  {
+   "title": "Sensitive and restricted scope requirements",
+   "url": "https://support.google.com/cloud/answer/13464321",
+   "supports": "What verification requires"
+  },
+  {
+   "title": "Security assessment",
+   "url": "https://support.google.com/cloud/answer/13465431",
+   "supports": "CASA, annual revalidation, assurance levels"
+  },
+  {
+   "title": "Unverified apps",
+   "url": "https://support.google.com/cloud/answer/7454865",
+   "supports": "100 new-user cap"
+  },
+  {
+   "title": "Using OAuth 2.0 to access Google APIs",
+   "url": "https://developers.google.com/identity/protocols/oauth2",
+   "supports": "Testing-mode 7-day tokens, 100 refresh-token limit"
+  },
+  {
+   "title": "Workspace API user data and developer policy",
+   "url": "https://developers.google.com/workspace/workspace-api-user-data-developer-policy",
+   "supports": "Limited Use, AI/ML training rule"
+  }
+ ]
+}

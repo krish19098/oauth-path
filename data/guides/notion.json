@@ -1,0 +1,152 @@
+{
+ "probes": [
+  {
+   "url": "https://api.notion.com/v1/oauth/authorize?client_id=oauthpath-probe&redirect_uri=https%3A%2F%2Fexample.com%2Fcallback&response_type=code&owner=user",
+   "status": 302,
+   "observation": "Redirects to https://app.notion.com/install-integration",
+   "checkedAt": "2026-12-07T20:45:32.084Z"
+  }
+ ],
+ "consulted": [],
+ "method": "curated",
+ "generatedAt": "2026-12-07T00:00:00.000Z",
+ "slug": "notion",
+ "app": "Notion",
+ "website": "notion.so",
+ "category": "Docs",
+ "summary": "Self-serve. Create a public connection in Notion's developer portal, add redirect URIs, and any workspace can authorize it right away: no Marketplace review is needed to start OAuth. Users choose which pages your agent can see, which surprises people who expect workspace-wide access.",
+ "difficulty": "easy",
+ "difficultyReason": "No review to go live; Marketplace listing is optional.",
+ "time": {
+  "handsOn": "20–40 minutes",
+  "approvalWait": "None (optional Marketplace listing is reviewed)",
+  "total": "Same day"
+ },
+ "approval": {
+  "level": "optional",
+  "summary": "OAuth works as soon as client credentials and redirect URIs are configured. Listing in the Notion Marketplace is optional and reviewed."
+ },
+ "prerequisites": [
+  "A Notion account and workspace",
+  "Redirect URI(s)",
+  "Company/website details for the authorization screen (the portal form has changed; check which fields it asks for)"
+ ],
+ "steps": [
+  {
+   "title": "Create a public connection",
+   "detail": "Developer portal → Build → Connections → Create new connection. Set installation scope to 'Any workspace' (cannot be changed later) and add redirect URIs.",
+   "owner": "you",
+   "time": "10 min",
+   "link": "https://developers.notion.com/guides/get-started/public-connections"
+  },
+  {
+   "title": "Copy client ID and secret",
+   "detail": "From the Configuration tab. Store the secret in your secrets manager.",
+   "owner": "you",
+   "time": "2 min",
+   "link": ""
+  },
+  {
+   "title": "Implement OAuth",
+   "detail": "Authorization code flow; exchange the code at /v1/oauth/token. Store the access and refresh token pair per workspace.",
+   "owner": "agent",
+   "time": "30–60 min",
+   "link": "https://developers.notion.com/guides/authorization/overview"
+  },
+  {
+   "title": "Design for page-level access",
+   "detail": "Users pick pages to share during authorization. Handle the case where your agent sees nothing and prompt users to share more pages.",
+   "owner": "agent",
+   "time": "30 min",
+   "link": ""
+  },
+  {
+   "title": "Optional: Marketplace listing",
+   "detail": "Add listing details under Listings and submit for review if you want discoverability.",
+   "owner": "you",
+   "time": "Optional",
+   "link": ""
+  }
+ ],
+ "scopes": [
+  {
+   "scope": "Capabilities (read/update/insert content, comments, user info)",
+   "purpose": "Set on the connection, not as OAuth scopes",
+   "reviewImpact": "No review"
+  }
+ ],
+ "gotchas": [
+  {
+   "title": "Access is per page, chosen by the user",
+   "detail": "Authorization grants access only to pages the user selects, not the whole workspace.",
+   "severity": "warning",
+   "ifBlocked": "Show users how to share more pages with your connection; detect empty results and explain."
+  },
+  {
+   "title": "Installation scope is permanent",
+   "detail": "'Any workspace' vs single workspace cannot be changed after creation.",
+   "severity": "info",
+   "ifBlocked": "Create the connection as public from the start if strangers will connect."
+  },
+  {
+   "title": "Refresh tokens rotate",
+   "detail": "The refresh call returns a new refresh token; keep the latest pair.",
+   "severity": "info",
+   "ifBlocked": "Persist the full token pair after every authorization and refresh."
+  }
+ ],
+ "agentCanDo": [
+  "Implement the OAuth flow and token refresh",
+  "Build the 'share more pages' guidance",
+  "Draft listing copy for the Marketplace"
+ ],
+ "youMustDo": [
+  "Create the connection in your Notion account",
+  "Store the client secret",
+  "Submit a Marketplace listing if wanted"
+ ],
+ "endpoints": {
+  "authorize": "https://api.notion.com/v1/oauth/authorize",
+  "token": "https://api.notion.com/v1/oauth/token",
+  "console": "https://www.notion.so/profile/integrations",
+  "docs": "https://developers.notion.com/guides/authorization/overview"
+ },
+ "claims": [
+  {
+   "claim": "Marketplace submission or review is not required to start OAuth authorization.",
+   "confidence": "documented",
+   "basis": "https://developers.notion.com/guides/authorization/overview"
+  },
+  {
+   "claim": "Installation scope 'Any workspace' cannot be changed after creation.",
+   "confidence": "documented",
+   "basis": "https://developers.notion.com/guides/authorization/overview"
+  },
+  {
+   "claim": "Token exchange returns access and refresh tokens; refreshing returns a new refresh token.",
+   "confidence": "documented",
+   "basis": "https://developers.notion.com/guides/authorization/overview"
+  },
+  {
+   "claim": "The authorize endpoint is live and redirects to Notion's install page even for an unknown client_id (it does not reject at the redirect step).",
+   "confidence": "verified",
+   "basis": "Probe of https://api.notion.com/v1/oauth/authorize?client_id=oauthpath-probe"
+  }
+ ],
+ "uncertain": [
+  "Which company fields (privacy policy, terms, support email) the current portal requires: older tutorials list them, current docs do not.",
+  "Access token lifetime is not stated in the docs we read."
+ ],
+ "sources": [
+  {
+   "title": "Authorization (Notion)",
+   "url": "https://developers.notion.com/guides/authorization/overview",
+   "supports": "OAuth setup, no review, tokens"
+  },
+  {
+   "title": "Public connections",
+   "url": "https://developers.notion.com/guides/get-started/public-connections",
+   "supports": "Creating a public connection"
+  }
+ ]
+}
