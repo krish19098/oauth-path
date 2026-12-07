@@ -10,15 +10,21 @@ Shows a developer building an AI agent **how hard it will be to get a provider O
 
 ```bash
 npm install
-cp .env.example .env.local     # add GEMINI_API_KEY (free at https://aistudio.google.com/apikey)
+cp .env.example .env.local     # add the free keys below
 npm run dev                    # http://localhost:3000
 ```
 
-**Deploy (Vercel):** push this repo to GitHub → import it in Vercel → add `GEMINI_API_KEY` under Environment Variables → deploy. No database is needed.
+| Key | Role | Get it (free, no card) |
+|---|---|---|
+| `TAVILY_API_KEY` | Web search (real docs URLs) | https://app.tavily.com |
+| `GROQ_API_KEY` | Writes the guide (fast) | https://console.groq.com/keys |
+| `GEMINI_API_KEY` | Backup writer + backup search | https://aistudio.google.com/apikey |
 
-**Local model (optional):** set `LLM_PROVIDER=ollama` and run Ollama locally (`ollama pull llama3.1:8b`). Add `TAVILY_API_KEY` to give it web search. Without that key, guides are clearly labelled "model knowledge only". Ollama does not work from a deployed site, because Vercel cannot reach your machine.
+One writer key is enough to run. All three give the most reliable result. Open **`/api/health`** to see which providers work with your keys.
 
-No model setting is needed. The agent tries `gemini-2.5-flash` → `gemini-2.5-flash-lite` → `gemini-flash-latest` (set `GEMINI_MODEL` to put another model first). Gemini 3.x has no free-tier Google Search grounding, so it is not a default.
+**Deploy (Vercel):** push to GitHub → import in Vercel → add the keys under Environment Variables → deploy. No database is needed.
+
+**Local model (optional):** `LLM_PROVIDER=ollama` with Ollama running locally. Tavily still provides search if its key is set. Ollama does not work from a deployed site, because Vercel cannot reach your machine.
 
 ## What I learned about the problem
 
@@ -44,8 +50,10 @@ Two findings shaped the product:
 - **Agent vs you on every step.** Each step is marked Agent / Agent + you / You. Anything that needs the developer's login, legal identity or a submission stays with the developer.
 - **One schema for everything.** Curated and generated guides share `lib/types.ts`, so there is one renderer and one Markdown exporter.
 - **No database.** A generated guide is compressed into the share link's URL fragment, so nothing is stored server-side and the recipient sees exactly what the sender saw.
-- **Never show users a quota error.** Calls fall back across models, retry short rate limits, and skip a rate-limited model for 60s. If no model can search, the agent still writes a guide from model knowledge, labelled as unsourced and with every claim marked Inferred. Repeat lookups within 24h are served from cache. Only if every model is down does the user see a calm "try again" message, with links to the library. Raw errors go to the server logs only.
-- **Model choice.** Gemini by default (free tier, built-in search grounding, works on the deployed link). Ollama is an optional local mode for teams that can't send queries to a hosted model.
+- **No single point of failure.** Search and writing are separate, each with a fallback: search uses Tavily → Gemini Google Search, and writing uses Groq (gpt-oss-120b → 20b) → Gemini models. Failed providers are skipped for a cool-down period (60s for rate limits, 30 min for bad keys).
+- **Never show users a quota error.** Short rate limits are absorbed by the fallbacks. If no model can search, the agent still writes a guide from model knowledge, labelled as unsourced and with every claim marked Inferred. Repeat lookups within 24h are served from cache. Only if every model is down does the user see a calm "try again" message, with links to the library. Raw errors go to the server logs only.
+- **Provider choice.** All free tiers, so reviewers can test without anyone paying. The first build relied on Gemini alone (search + writing), and free-tier search quota made it fail in production. Splitting search (Tavily) from writing (Groq), with Gemini as backup for both, removed that single point of failure. Ollama is an optional local mode.
+- **`/api/health`.** Makes provider problems visible in one click instead of digging through server logs.
 
 ## Verification
 
@@ -55,7 +63,7 @@ See [VERIFICATION.md](VERIFICATION.md): what was checked against sources, what c
 
 - Only 4 curated guides. Generated guides are drafts: their quality depends on the model and what the search returns.
 - No setup was actually performed with a provider (that needs logged-in accounts). "Tested" covers public endpoint checks only.
-- The build sandbox had no outbound network access to providers, so endpoint probes and the Gemini path were checked for correctness with a mock model, not run live end to end. **Run one generation after deploying to confirm your key and model.**
+- Provider fallback logic is unit-tested with mocked responses (rate limits, bad keys, invalid JSON, all-down). Live behaviour depends on your keys: check `/api/health` after deploying.
 - Share links for generated guides are long (the data lives in the URL).
 - Free-tier Gemini quotas are small. Fallbacks and caching soften this, but heavy traffic can still exhaust them. Enabling billing on the Gemini project is the real fix for production.
 - No per-user rate limiting on `/api/generate`.
