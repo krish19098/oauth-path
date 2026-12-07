@@ -1,4 +1,4 @@
-import { generateGuide } from "@/lib/agent";
+import { BUSY_MESSAGE, generateGuide } from "@/lib/agent";
 import type { AgentEvent } from "@/lib/types";
 
 export const runtime = "nodejs";
@@ -19,7 +19,9 @@ export async function POST(req: Request) {
         const guide = await generateGuide(query, emit);
         emit({ type: "guide", guide });
       } catch (e: any) {
-        emit({ type: "error", message: e?.name === "AbortError" ? "The model took too long. Try again." : e?.message || "Generation failed." });
+        // Full detail goes to the server log (Vercel → Logs); users get a calm, actionable message.
+        console.error(`[generate] "${query}" failed:`, e?.message ?? e);
+        emit({ type: "error", message: BUSY_MESSAGE });
       } finally {
         controller.close();
       }

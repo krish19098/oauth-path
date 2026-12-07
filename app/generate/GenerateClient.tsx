@@ -5,6 +5,8 @@ import { useEffect, useState } from "react";
 import GuideView from "@/components/GuideView";
 import SearchBox from "@/components/SearchBox";
 import type { AgentEvent, Guide } from "@/lib/types";
+import { LIBRARY } from "@/lib/library";
+import Link from "next/link";
 
 type StepState = Extract<AgentEvent, { type: "step" }>;
 
@@ -13,6 +15,7 @@ export default function GenerateClient() {
   const [steps, setSteps] = useState<StepState[]>([]);
   const [guide, setGuide] = useState<Guide | null>(null);
   const [error, setError] = useState("");
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     if (!q) return;
@@ -52,12 +55,12 @@ export default function GenerateClient() {
           }
         }
       } catch (e: any) {
-        if (e?.name !== "AbortError") setError(e?.message || "Something went wrong.");
+        if (e?.name !== "AbortError") setError("Couldn't reach the research agent. Check your connection and try again.");
       }
     })();
 
     return () => ctrl.abort();
-  }, [q]);
+  }, [q, attempt]);
 
   if (!q) {
     return (
@@ -75,9 +78,17 @@ export default function GenerateClient() {
       <h1>Researching “{q}”</h1>
       <p>The agent is reading the provider's developer docs, checking its links and testing the OAuth endpoints. This usually takes 20–45 seconds.</p>
       {error ? (
-        <div className="err">
-          {error}
-          <div style={{ marginTop: 10 }}><SearchBox initial={q} /></div>
+        <div className="box">
+          <p style={{ marginTop: 0 }}>{error}</p>
+          <div className="actions">
+            <button className="btn" onClick={() => setAttempt((n) => n + 1)}>Try again</button>
+          </div>
+          <p className="origin" style={{ marginBottom: 6 }}>Meanwhile, these guides are ready now:</p>
+          <div className="row">
+            {LIBRARY.map((g) => (
+              <Link key={g.slug} href={`/guide/${g.slug}`}>{g.app}</Link>
+            ))}
+          </div>
         </div>
       ) : (
         <ul className="steps-run">

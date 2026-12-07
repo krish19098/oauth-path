@@ -18,7 +18,7 @@ npm run dev                    # http://localhost:3000
 
 **Local model (optional):** set `LLM_PROVIDER=ollama` and run Ollama locally (`ollama pull llama3.1:8b`). Add `TAVILY_API_KEY` to give it web search. Without that key, guides are clearly labelled "model knowledge only". Ollama does not work from a deployed site, because Vercel cannot reach your machine.
 
-If the default model is unavailable on your key or over quota, set `GEMINI_MODEL` (e.g. `gemini-2.5-flash`).
+No model setting is needed. The agent tries `gemini-2.5-flash` → `gemini-2.5-flash-lite` → `gemini-flash-latest` (set `GEMINI_MODEL` to put another model first). Gemini 3.x has no free-tier Google Search grounding, so it is not a default.
 
 ## What I learned about the problem
 
@@ -44,6 +44,7 @@ Two findings shaped the product:
 - **Agent vs you on every step.** Each step is marked Agent / Agent + you / You. Anything that needs the developer's login, legal identity or a submission stays with the developer.
 - **One schema for everything.** Curated and generated guides share `lib/types.ts`, so there is one renderer and one Markdown exporter.
 - **No database.** A generated guide is compressed into the share link's URL fragment, so nothing is stored server-side and the recipient sees exactly what the sender saw.
+- **Never show users a quota error.** Calls fall back across models, retry short rate limits, and skip a rate-limited model for 60s. If no model can search, the agent still writes a guide from model knowledge, labelled as unsourced and with every claim marked Inferred. Repeat lookups within 24h are served from cache. Only if every model is down does the user see a calm "try again" message, with links to the library. Raw errors go to the server logs only.
 - **Model choice.** Gemini by default (free tier, built-in search grounding, works on the deployed link). Ollama is an optional local mode for teams that can't send queries to a hosted model.
 
 ## Verification
@@ -56,7 +57,9 @@ See [VERIFICATION.md](VERIFICATION.md): what was checked against sources, what c
 - No setup was actually performed with a provider (that needs logged-in accounts). "Tested" covers public endpoint checks only.
 - The build sandbox had no outbound network access to providers, so endpoint probes and the Gemini path were checked for correctness with a mock model, not run live end to end. **Run one generation after deploying to confirm your key and model.**
 - Share links for generated guides are long (the data lives in the URL).
-- No rate limiting on `/api/generate`. Add some before sharing the link widely, because each run uses your Gemini quota.
+- Free-tier Gemini quotas are small. Fallbacks and caching soften this, but heavy traffic can still exhaust them. Enabling billing on the Gemini project is the real fix for production.
+- No per-user rate limiting on `/api/generate`.
+- The cache and model cooldowns are in-memory, per server instance.
 - Vercel Hobby limits functions to 60s. Slow models can time out.
 
 ## Project structure

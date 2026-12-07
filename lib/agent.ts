@@ -1,10 +1,15 @@
 import type { AgentEvent, Guide, Source } from "./types";
 import { normalizeGuide } from "./normalize";
 import { probeDiscovery, probeLink, runProbes } from "./probe";
+import { normaliseQuery } from "./library";
 
 // Live research agent.
 // Pipeline: research (grounded search) → link-check cited docs → write structured guide → probe endpoints.
 // Each stage emits progress so the developer sees what the agent is actually doing.
+//
+// Reliability: model calls fall back across several Gemini models, retry short rate limits, and, if no
+// model can search, still produce a guide from model knowledge (labelled "inferred"). Users only see an
+// error when every model is unavailable.
 
 type Emit = (e: AgentEvent) => void;
 
@@ -12,9 +17,16 @@ interface Research {
   notes: string;
   sources: Source[];
   detail: string;
+  model: string;
 }
 
-const LLM_TIMEOUT_MS = 50_000;
+/** Per-call timeout. Kept well under the 60s function limit so a fallback model still has time to run. */
+const CALL_TIMEOUT_MS = 25_000;
+/** Stop trying further fallbacks after this, leaving time to write and probe within the 60s limit. */
+const RESEARCH_BUDGET_MS = 30_000;
+
+/** User-facing message when every model is unavailable. Never exposes provider or config details. */
+export const BUSY_MESSAGE = "The research agent is busy right now. Try again in a minute, or open a guide from the library.";
 
 export function activeProvider(): "gemini" | "ollama" {
   const p = process.env.LLM_PROVIDER?.toLowerCase();
@@ -23,10 +35,33 @@ export function activeProvider(): "gemini" | "ollama" {
   return process.env.GEMINI_API_KEY ? "gemini" : "ollama";
 }
 
+// ---------- cache ----------
+// Repeat lookups (e.g. several reviewers trying the same app) reuse a recent guide instead of spending quota.
+// In-memory per server instance: best effort, cleared on cold start.
+
+const CACHE_TTL_MS = 24 * 60 * 60 * 1000;
+const CACHE_MAX = 200;
+const cache = new Map<string, { guide: Guide; at: number }>();
+
+function cacheGet(key: string): Guide | undefined {
+  const hit = cache.get(key);
+  if (!hit) return undefined;
+  if (Date.now() - hit.at > CACHE_TTL_MS) {
+    cache.delete(key);
+    return undefined;
+  }
+  return hit.guide;
+}
+
+function cacheSet(key: string, guide: Guide) {
+  if (cache.size >= CACHE_MAX) cache.delete(cache.keys().next().value as string); // drop oldest
+  cache.set(key, { guide, at: Date.now() });
+}
+
 // ---------- prompts ----------
 
-const researchPrompt = (app: string) => `You are researching how a developer registers an OAuth app with "${app}" so that an AI agent product can let its users connect their ${app} accounts.
-Search the provider's official developer documentation. Read the actual pages where possible. Answer in factual notes:
+const researchPrompt = (app: string, canSearch: boolean) => `You are researching how a developer registers an OAuth app with "${app}" so that an AI agent product can let its users connect their ${app} accounts.
+${canSearch ? "Search the provider's official developer documentation. Read the actual pages where possible." : "Web search is unavailable. Answer from your own knowledge and say clearly where you are unsure."} Answer in factual notes:
 
 1. Official website and developer portal URL. Which product or API is relevant.
 2. How to register an OAuth app or client (where in the UI, what fields: redirect URIs, scopes, logo, etc.).
@@ -40,7 +75,7 @@ Search the provider's official developer documentation. Read the actual pages wh
 Be precise. Separate what the docs explicitly state from your own inference. Do not invent timelines.
 End with a section "LINKS:" listing the exact official documentation URLs you relied on, one per line.`;
 
-const writePrompt = (app: string, notes: string, sources: Source[], hasResearch: boolean) => `Turn the research below into a setup guide for developers building AI agents who need an OAuth app with "${app}".
+const writePrompt = (app: string, notes: string, sources: Source[], hasSources: boolean) => `Turn the research below into a setup guide for developers building AI agents who need an OAuth app with "${app}".
 
 Return ONLY a JSON object with exactly this shape:
 {
@@ -71,7 +106,7 @@ Rules:
 - "sources" holds indexes into the numbered SOURCES list. Use "sourced" only when a listed source supports the claim; otherwise "inferred" with an empty array.
 - Never invent review timelines. Use "Not published" when the research lacks one.
 - Leave a technical field as "" when unknown. Do not guess URLs.
-${hasResearch ? "" : '- No web research was available. Mark everything "inferred" and add "Generated from model knowledge only; no live sources" to uncertain.'}
+${hasSources ? "" : '- No live sources were available. Mark everything "inferred".'}
 
 SOURCES:
 ${sources.length ? sources.map((s, i) => `[${i}] ${s.title}: ${s.url}`).join("\n") : "(none)"}
@@ -79,53 +114,109 @@ ${sources.length ? sources.map((s, i) => `[${i}] ${s.title}: ${s.url}`).join("\n
 RESEARCH NOTES:
 ${notes || "(none)"}`;
 
-// ---------- model calls ----------
+// ---------- Gemini ----------
 
-async function withTimeout<T>(fn: (signal: AbortSignal) => Promise<T>): Promise<T> {
+/**
+ * Model order. GEMINI_MODEL (if set) goes first. The defaults are Gemini 2.5 models because their
+ * free tier includes Google Search grounding; Gemini 3.x free tier does not.
+ */
+const DEFAULT_MODELS = ["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-flash-latest"];
+
+function geminiModels(): string[] {
+  const pinned = process.env.GEMINI_MODEL?.trim();
+  return Array.from(new Set([...(pinned ? [pinned] : []), ...DEFAULT_MODELS]));
+}
+
+class GeminiError extends Error {
+  constructor(message: string, public status: number, public retryAfterMs?: number) {
+    super(message);
+  }
+}
+
+/** Statuses where another model may still work: quota/rate limit, unknown model, no access, overloaded. */
+const FALLBACK_STATUSES = new Set([403, 404, 429, 500, 503]);
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** Model → time until which it is skipped (after 429/403/404). In-memory per server instance. */
+const cooldown = new Map<string, number>();
+
+/** Reads Google's RetryInfo ("retryDelay": "3s") from an error body. */
+function retryDelayMs(body: string): number | undefined {
+  const m = body.match(/"retryDelay"\s*:\s*"(\d+(?:\.\d+)?)s"/);
+  return m ? Math.ceil(parseFloat(m[1]) * 1000) : undefined;
+}
+
+async function geminiOnce(model: string, body: object): Promise<any> {
+  const key = process.env.GEMINI_API_KEY;
+  if (!key) throw new GeminiError("GEMINI_API_KEY is not set", 401);
   const ctrl = new AbortController();
-  const t = setTimeout(() => ctrl.abort(), LLM_TIMEOUT_MS);
+  const t = setTimeout(() => ctrl.abort(), CALL_TIMEOUT_MS);
   try {
-    return await fn(ctrl.signal);
+    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-goog-api-key": key },
+      body: JSON.stringify(body),
+      signal: ctrl.signal,
+    });
+    if (!r.ok) {
+      const text = await r.text();
+      throw new GeminiError(`Gemini ${model} ${r.status}: ${text.slice(0, 200)}`, r.status, retryDelayMs(text));
+    }
+    return await r.json();
+  } catch (e: any) {
+    if (e instanceof GeminiError) throw e;
+    // Timeouts and network failures: let the next model try.
+    throw new GeminiError(`Gemini ${model} ${e?.name === "AbortError" ? "timed out" : "unreachable"}`, 503);
   } finally {
     clearTimeout(t);
   }
 }
 
-function geminiModel() {
-  return process.env.GEMINI_MODEL || "gemini-3.5-flash";
-}
-
-async function gemini(body: object): Promise<any> {
-  const key = process.env.GEMINI_API_KEY;
-  if (!key) throw new Error("GEMINI_API_KEY is not set");
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${geminiModel()}:generateContent`;
-  return withTimeout(async (signal) => {
-    const r = await fetch(url, {
-      method: "POST",
-      headers: { "content-type": "application/json", "x-goog-api-key": key },
-      body: JSON.stringify(body),
-      signal,
-    });
-    if (!r.ok) {
-      const text = await r.text();
-      const err = new Error(
-        r.status === 429
-          ? "Gemini quota or rate limit reached. Wait a minute or set GEMINI_MODEL to another model."
-          : `Gemini error ${r.status}: ${text.slice(0, 300)}`
-      ) as Error & { status?: number };
-      err.status = r.status;
-      throw err;
+/**
+ * Tries each model in order. A short rate limit (≤ 5s) is retried once on the same model;
+ * anything else in FALLBACK_STATUSES moves on to the next model. Other errors (e.g. 400) are thrown
+ * immediately so the caller can adjust the request.
+ */
+async function gemini(body: object, deadline = Infinity): Promise<{ res: any; model: string }> {
+  let last: GeminiError | undefined;
+  const all = geminiModels();
+  const ready = all.filter((m) => (cooldown.get(m) ?? 0) < Date.now());
+  for (const model of ready.length ? ready : all) {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      if (Date.now() > deadline) throw last ?? new GeminiError("Out of time", 503);
+      try {
+        return { res: await geminiOnce(model, body), model };
+      } catch (e) {
+        const err = e as GeminiError;
+        if (!FALLBACK_STATUSES.has(err.status)) throw err;
+        last = err;
+        console.warn(`[agent] ${err.message}`);
+        // Remember unavailable models so later calls (this request and others) skip straight to one that works.
+        if (err.status === 404 || err.status === 403) cooldown.set(model, Date.now() + 60 * 60_000);
+        else if (err.status === 429) cooldown.set(model, Date.now() + Math.max(err.retryAfterMs ?? 0, 60_000));
+        const wait = err.retryAfterMs;
+        if (attempt === 0 && err.status === 429 && wait !== undefined && wait <= 5000) {
+          await sleep(wait);
+          continue;
+        }
+        break; // next model
+      }
     }
-    return r.json();
-  });
+  }
+  throw last ?? new GeminiError("No Gemini model available", 503);
 }
 
 const geminiText = (res: any): string =>
   (res?.candidates?.[0]?.content?.parts ?? []).map((p: any) => p.text ?? "").join("").trim();
 
+// ---------- Ollama ----------
+
 async function ollama(prompt: string): Promise<string> {
   const base = process.env.OLLAMA_URL || "http://localhost:11434";
-  return withTimeout(async (signal) => {
+  const ctrl = new AbortController();
+  const t = setTimeout(() => ctrl.abort(), 50_000);
+  try {
     const r = await fetch(`${base}/api/chat`, {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -136,14 +227,16 @@ async function ollama(prompt: string): Promise<string> {
         format: "json",
         options: { temperature: 0.2 },
       }),
-      signal,
+      signal: ctrl.signal,
     }).catch(() => {
       throw new Error(`Cannot reach Ollama at ${base}. Ollama only works when this app runs on the same machine.`);
     });
     if (!r.ok) throw new Error(`Ollama error ${r.status}: ${(await r.text()).slice(0, 200)}`);
     const j = await r.json();
     return j?.message?.content ?? "";
-  });
+  } finally {
+    clearTimeout(t);
+  }
 }
 
 // ---------- research ----------
@@ -163,18 +256,35 @@ const titleFromUrl = (u: string) => {
   }
 };
 
-async function researchGemini(app: string): Promise<Research> {
-  const base = { contents: [{ role: "user", parts: [{ text: researchPrompt(app) }] }], generationConfig: { temperature: 1.0 } };
-  let res: any;
+/** Search-grounded research, tool set narrowed on 400 (some models reject url_context). */
+async function groundedCall(app: string, deadline: number) {
+  const base = { contents: [{ role: "user", parts: [{ text: researchPrompt(app, true) }] }], generationConfig: { temperature: 1.0 } };
   try {
-    res = await gemini({ ...base, tools: [{ google_search: {} }, { url_context: {} }] });
+    return await gemini({ ...base, tools: [{ google_search: {} }, { url_context: {} }] }, deadline);
   } catch (e: any) {
-    // Some models reject the url_context tool; fall back to search-only grounding.
     if (e?.status !== 400) throw e;
-    res = await gemini({ ...base, tools: [{ google_search: {} }] });
+    return gemini({ ...base, tools: [{ google_search: {} }] }, deadline);
   }
-  const cand = res?.candidates?.[0] ?? {};
-  const notes = geminiText(res);
+}
+
+async function researchGemini(app: string): Promise<Research> {
+  const deadline = Date.now() + RESEARCH_BUDGET_MS;
+  let call: { res: any; model: string };
+  try {
+    call = await groundedCall(app, deadline);
+  } catch (e) {
+    // No model could search (quota, access or timeouts). Fall back to model knowledge so the user still
+    // gets a guide; every claim will be labelled "inferred" and the guide flagged as unsourced.
+    console.warn(`[agent] grounded research unavailable, using model knowledge: ${(e as Error).message}`);
+    const { res, model } = await gemini({
+      contents: [{ role: "user", parts: [{ text: researchPrompt(app, false) }] }],
+      generationConfig: { temperature: 0.4 },
+    });
+    return { notes: geminiText(res), sources: [], detail: "Web search unavailable, so this used model knowledge only", model };
+  }
+
+  const cand = call.res?.candidates?.[0] ?? {};
+  const notes = geminiText(call.res);
   const sources: Source[] = [];
   const seen = new Set<string>();
   const add = (s: Source) => {
@@ -195,12 +305,18 @@ async function researchGemini(app: string): Promise<Research> {
   }
   const queries = cand.groundingMetadata?.webSearchQueries?.length ?? 0;
   const read = sources.filter((s) => s.kind === "retrieved").length;
-  return { notes, sources: sources.slice(0, 14), detail: `${queries} searches · ${read} pages read · ${sources.length} sources` };
+  return {
+    notes,
+    sources: sources.slice(0, 14),
+    detail: `${queries} searches · ${read} pages read · ${sources.length} sources`,
+    model: call.model,
+  };
 }
 
 async function researchOllama(app: string): Promise<Research> {
+  const model = `ollama:${process.env.OLLAMA_MODEL || "llama3.1:8b"}`;
   const key = process.env.TAVILY_API_KEY;
-  if (!key) return { notes: "", sources: [], detail: "No search key. Using model knowledge only." };
+  if (!key) return { notes: "", sources: [], detail: "No search key, so this uses model knowledge only", model };
   const queries = [`${app} OAuth app registration developer documentation`, `${app} OAuth app review approval verification requirements`];
   const results = await Promise.all(
     queries.map((query) =>
@@ -220,7 +336,7 @@ async function researchOllama(app: string): Promise<Research> {
     sources.push({ title: r.title || titleFromUrl(r.url), url: r.url, kind: "search" });
     notes.push(`[${sources.length - 1}] ${r.title}\n${r.content}`);
   }
-  return { notes: notes.join("\n\n"), sources, detail: `${queries.length} searches · ${sources.length} results` };
+  return { notes: notes.join("\n\n"), sources, detail: `${queries.length} searches · ${sources.length} results`, model };
 }
 
 // ---------- pipeline ----------
@@ -237,14 +353,20 @@ function parseJson(text: string): any {
 }
 
 export async function generateGuide(query: string, emit: Emit): Promise<Guide> {
+  const key = normaliseQuery(query);
+  const cached = cacheGet(key);
+  if (cached) {
+    emit({ type: "step", id: "cache", label: "Found a guide researched in the last 24 hours", status: "done", detail: new Date(cached.generatedAt).toLocaleString() });
+    return cached;
+  }
+
   const provider = activeProvider();
-  const model = provider === "gemini" ? geminiModel() : `ollama:${process.env.OLLAMA_MODEL || "llama3.1:8b"}`;
 
   // 1. Research
   const researchLabel = provider === "gemini" ? "Searching and reading provider docs" : "Searching the web";
   emit({ type: "step", id: "research", label: researchLabel, status: "running" });
   const research = provider === "gemini" ? await researchGemini(query) : await researchOllama(query);
-  emit({ type: "step", id: "research", label: researchLabel, status: "done", detail: research.detail });
+  emit({ type: "step", id: "research", label: researchLabel, status: research.sources.length ? "done" : "skipped", detail: research.detail });
 
   // 2. Link-check model-cited URLs so dead or invented links never reach the guide
   let sources = research.sources;
@@ -259,13 +381,19 @@ export async function generateGuide(query: string, emit: Emit): Promise<Guide> {
 
   // 3. Structure
   emit({ type: "step", id: "write", label: "Writing the guide", status: "running" });
-  const prompt = writePrompt(query, research.notes, sources, Boolean(research.notes));
-  const text =
-    provider === "gemini"
-      ? geminiText(await gemini({ contents: [{ role: "user", parts: [{ text: prompt }] }], generationConfig: { responseMimeType: "application/json", temperature: 0.2 } }))
-      : await ollama(prompt);
+  const hasSources = sources.length > 0;
+  const prompt = writePrompt(query, research.notes, sources, hasSources);
+  let text: string;
+  let model = research.model;
+  if (provider === "gemini") {
+    const out = await gemini({ contents: [{ role: "user", parts: [{ text: prompt }] }], generationConfig: { responseMimeType: "application/json", temperature: 0.2 } });
+    text = geminiText(out.res);
+    model = out.model;
+  } else {
+    text = await ollama(prompt);
+  }
   const guide = normalizeGuide(parseJson(text), sources, { query, model });
-  if (!research.notes) guide.uncertain.unshift("Generated from model knowledge only, with no live sources. Verify everything before relying on it.");
+  if (!hasSources) guide.uncertain.unshift("Generated from model knowledge only, with no live sources. Verify everything before relying on it.");
   emit({ type: "step", id: "write", label: "Writing the guide", status: "done", detail: `${guide.steps.length} steps · ${guide.blockers.length} blockers` });
 
   // 4. Probe endpoints (our own HTTP checks = "tested")
@@ -290,5 +418,7 @@ export async function generateGuide(query: string, emit: Emit): Promise<Guide> {
     detail: probe.length ? `${probe.filter((p) => p.ok).length}/${probe.length} passed` : "No endpoints found to test",
   });
 
+  // Only cache guides backed by live sources; a model-knowledge fallback should be retried next time.
+  if (hasSources) cacheSet(key, guide);
   return guide;
 }
