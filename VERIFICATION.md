@@ -6,7 +6,7 @@ What was checked, how, and what changed as a result. Date of checks: 2026-12-07.
 
 1. For each curated guide, I read the provider's current official docs (not blog posts) and cross-checked each decision-relevant claim. Where a summary tool gave an answer that looked off, I read the raw doc source.
 2. I ran read-only live probes with the same code the agent uses (`lib/probe.ts`, via `npm run probe`). The results are stored in each guide and shown under **Live checks**.
-3. I tested the agent pipeline against a mock Claude server that replays real event shapes (thinking, web search call and result, probe tool call, submit_guide) and a mock that rejects the first request. Then I used a headless browser to test the UI: streaming timeline, share link round trip, damaged link, and Markdown copy.
+3. I tested both agent backends against mock model servers. The Gemini mock also checked: retry after a 429, tool schemas without unsupported keywords, thought signatures echoed back, and function results returned with matching IDs. That run made real fetches of Pipedrive's docs and a real probe of Pipedrive's authorize endpoint. For Claude, I used a mock server that replays real event shapes (thinking, web search call and result, probe tool call, submit_guide) and a mock that rejects the first request. Then I used a headless browser to test the UI: streaming timeline, share link round trip, damaged link, and Markdown copy.
 
 ## What I learned or corrected
 
@@ -39,6 +39,6 @@ Probe safety checks also verified: `http://` URLs and `169.254.169.254` (cloud m
 
 ## What I could not verify
 
-- **A real Claude run of the live agent.** The build environment can't store an Anthropic key, so the agent was verified against mocks only. First real run: open `/generate?q=Pipedrive` on the deployment.
+- **A real model run of the live agent.** The build environment can't store Anthropic or Gemini keys, so both backends were verified against mocks only. First real run: open `/generate?q=Pipedrive` on the deployment.
 - **Creating real OAuth apps** on any provider. GitHub OAuth Apps can't be created through the API, and every provider needs a logged-in human. Probes and docs stand in for that.
 - **Review durations.** Only Slack publishes upper bounds. Google's durations and fees, and LinkedIn's partner timelines, are estimates or unknown and are labeled so.

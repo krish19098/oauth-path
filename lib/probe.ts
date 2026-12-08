@@ -129,3 +129,41 @@ export async function probe(rawUrl: string): Promise<Probe> {
     return { url: url.href, status: null, observation: `Request failed: ${err.name === "TimeoutError" ? "timed out" : err.message}`, checkedAt };
   }
 }
+
+const PAGE_CHARS = 14_000;
+
+/**
+ * Reads a documentation page as plain text for the agent (used when the model provider
+ * has no hosted fetch tool). Same safety rules as probe(); redirects are followed by hand
+ * so every hop is re-checked against the public-address guard.
+ */
+export async function fetchPage(rawUrl: string): Promise<{ url: string; status: number | null; title: string; text: string; links: string[] }> {
+  let current = rawUrl;
+  for (let hop = 0; hop < 4; hop++) {
+    let url: URL;
+    try {
+      url = await assertPublicHttps(current);
+    } catch (e) {
+      return { url: current, status: null, title: "", text: `Not fetched: ${(e as Error).message}`, links: [] };
+    }
+    try {
+      const res = await fetch(url, {
+        redirect: "manual",
+        signal: AbortSignal.timeout(TIMEOUT_MS + 4000),
+        headers: { "user-agent": "Mozilla/5.0 (compatible; oauth-path-research/1.0)", accept: "text/html,application/json;q=0.9,*/*;q=0.5" },
+      });
+      const loc = res.headers.get("location");
+      if (res.status >= 300 && res.status < 400 && loc) { current = new URL(loc, url).href; continue; }
+      const html = (await res.text()).slice(0, 1_500_000);
+      const { title, text } = textOf(html);
+      // Same-site links whose path looks relevant, so the agent can navigate docs without search.
+      const links = [...new Set([...html.matchAll(/href="([^"#]+)"/g)].map((m) => { try { return new URL(m[1], url).href; } catch { return ""; } }))]
+        .filter((h) => h.startsWith("https://") && new URL(h).hostname.endsWith(url.hostname.split(".").slice(-2).join(".")) && /oauth|auth|app|scope|review|verif|partner|market|publish|distribut|token|permission/i.test(h))
+        .slice(0, 40);
+      return { url: url.href, status: res.status, title, text: text.slice(0, PAGE_CHARS), links };
+    } catch (e) {
+      return { url: url.href, status: null, title: "", text: `Request failed: ${(e as Error).message}`, links: [] };
+    }
+  }
+  return { url: current, status: null, title: "", text: "Too many redirects.", links: [] };
+}

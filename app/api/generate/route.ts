@@ -1,5 +1,5 @@
 import Anthropic from "@anthropic-ai/sdk";
-import { runAgent } from "@/lib/agent.ts";
+import { hasModelKey, runAgent } from "@/lib/agent.ts";
 import type { AgentEvent } from "@/lib/types.ts";
 
 export const runtime = "nodejs";
@@ -17,8 +17,8 @@ export async function POST(req: Request) {
   const { query } = (await req.json().catch(() => ({}))) as { query?: unknown };
   const q = typeof query === "string" ? query.trim().slice(0, 200) : "";
   if (!q) return Response.json({ error: "Enter an app name or website." }, { status: 400 });
-  if (!process.env.ANTHROPIC_API_KEY) {
-    return Response.json({ error: "Live generation is not configured: set ANTHROPIC_API_KEY on the server." }, { status: 503 });
+  if (!hasModelKey()) {
+    return Response.json({ error: "Live generation is not configured: set GEMINI_API_KEY (free) or ANTHROPIC_API_KEY on the server." }, { status: 503 });
   }
 
   const enc = new TextEncoder();
