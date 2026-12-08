@@ -200,6 +200,9 @@ async function* runClaude(query: string): AsyncGenerator<AgentEvent> {
   // refusal fallbacks or strict tools), retry once in a plainer "compatible" mode.
   let compatible = false;
   for (let turn = 0; turn < MAX_TURNS; turn++) {
+    if (turn === MAX_TURNS - 3) {
+      messages.push({ role: "user", content: "Research budget nearly used. Call submit_guide now with what you have; mark anything unconfirmed as uncertain." });
+    }
     // Buffer events from stream callbacks; drained after each turn (and while waiting).
     const pending: AgentEvent[] = [];
     const stream = client.beta.messages.stream({
