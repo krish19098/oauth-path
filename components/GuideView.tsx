@@ -1,10 +1,18 @@
 "use client";
 import { useState } from "react";
 import { guideToMarkdown } from "@/lib/markdown.ts";
-import type { Guide } from "@/lib/types.ts";
+import type { Difficulty, Guide } from "@/lib/types.ts";
 
-const OWNER_LABEL = { agent: "Agent can do", you: "You", provider: "Waiting on provider" } as const;
-const APPROVAL_LABEL = { none: "No approval", optional: "Approval optional", "required-for-production": "Approval required for production", "partner-only": "Partner approval" } as const;
+const OWNER_LABEL = { agent: "🤖 Agent can do this", you: "🧑 You", provider: "⏳ Waiting on provider" } as const;
+const SEVERITY_LABEL = { blocker: "Can block launch", warning: "Watch out", info: "Good to know" } as const;
+
+/** The first thing a reader sees: one plain-English sentence per difficulty level. */
+const VERDICT: Record<Difficulty, string> = {
+  easy: "You can set this up yourself. No approval needed.",
+  moderate: "You can start today, but some features need the provider's review.",
+  hard: "The provider must review and approve your app before real users can connect.",
+  gated: "Most features need the provider's partner approval before you can build them.",
+};
 
 /** Renders any guide (curated or generated). shareUrl is the link the Copy link button gives out. */
 export default function GuideView({ guide: g, shareUrl }: { guide: Guide; shareUrl?: string }) {
@@ -24,6 +32,7 @@ export default function GuideView({ guide: g, shareUrl }: { guide: Guide; shareU
   };
   const counts = { verified: 0, documented: 0, uncertain: 0 };
   g.claims.forEach((c) => counts[c.confidence]++);
+  const topRisk = g.gotchas.find((x) => x.severity === "blocker") ?? g.gotchas.find((x) => x.severity === "warning");
 
   return (
     <article className="guide">
@@ -33,33 +42,39 @@ export default function GuideView({ guide: g, shareUrl }: { guide: Guide; shareU
           <div className="muted">{g.website} · {g.category}</div>
         </div>
         <div className="actions">
-          <button onClick={() => copy("link", getLink())}>{copied === "link" ? "Copied" : "Copy link"}</button>
-          <button onClick={() => copy("md", guideToMarkdown(g, getLink()))}>{copied === "md" ? "Copied" : "Copy as Markdown"}</button>
-          <button onClick={download}>Download .md</button>
+          <button className="primary" onClick={() => copy("link", getLink())}>{copied === "link" ? "Link copied ✓" : "Share link"}</button>
+          <button onClick={() => copy("md", guideToMarkdown(g, getLink()))}>{copied === "md" ? "Copied ✓" : "Copy as text"}</button>
+          <button onClick={download}>Download</button>
         </div>
       </div>
 
-      <div className="glance">
-        <div><span className="label">Difficulty</span><span className={`badge big ${g.difficulty}`}>{g.difficulty}</span><p className="small">{g.difficultyReason}</p></div>
-        <div><span className="label">Hands-on time</span><b>{g.time.handsOn}</b></div>
-        <div><span className="label">Approval wait</span><b>{g.time.approvalWait}</b></div>
-        <div><span className="label">Total</span><b>{g.time.total}</b></div>
-      </div>
-
-      <p className="summary">{g.summary}</p>
-      <p className="approval"><b>{APPROVAL_LABEL[g.approval.level]}.</b> {g.approval.summary}</p>
+      <section className={`verdict ${g.difficulty}`}>
+        <div className="verdict-line">
+          <span className={`badge big ${g.difficulty}`}>{g.difficulty}</span>
+          <b>{VERDICT[g.difficulty]}</b>
+        </div>
+        <p>{g.summary}</p>
+        <div className="facts">
+          <div><span className="label">⏱ Your work</span><b>{g.time.handsOn}</b></div>
+          <div><span className="label">⏳ Waiting for approval</span><b>{g.time.approvalWait}</b></div>
+          <div><span className="label">📅 Ready in total</span><b>{g.time.total}</b></div>
+        </div>
+        {topRisk && (
+          <p className="risk"><b>⚠ Biggest risk: {topRisk.title}.</b> {topRisk.ifBlocked}</p>
+        )}
+      </section>
 
       <section className="split">
-        <div><h3>🤖 An agent can</h3><ul>{g.agentCanDo.map((x) => <li key={x}>{x}</li>)}</ul></div>
-        <div><h3>🧑 You need to</h3><ul>{g.youMustDo.map((x) => <li key={x}>{x}</li>)}</ul></div>
+        <div><h3>🤖 An agent can do</h3><ul>{g.agentCanDo.map((x) => <li key={x}>{x}</li>)}</ul></div>
+        <div><h3>🧑 Only you can do</h3><ul>{g.youMustDo.map((x) => <li key={x}>{x}</li>)}</ul></div>
       </section>
 
       {g.prerequisites.length > 0 && (
-        <section><h2>Before you start</h2><ul>{g.prerequisites.map((p) => <li key={p}>{p}</li>)}</ul></section>
+        <section><h2>What you need first</h2><ul className="checklist">{g.prerequisites.map((p) => <li key={p}>{p}</li>)}</ul></section>
       )}
 
       <section>
-        <h2>Steps</h2>
+        <h2>Step by step</h2>
         <ol className="steps">
           {g.steps.map((s, i) => (
             <li key={i} className={`step ${s.owner}`}>
@@ -78,12 +93,12 @@ export default function GuideView({ guide: g, shareUrl }: { guide: Guide; shareU
 
       {g.gotchas.length > 0 && (
         <section>
-          <h2>Gotchas and blockers</h2>
+          <h2>What could slow you down</h2>
           {g.gotchas.map((x) => (
             <div key={x.title} className={`gotcha ${x.severity}`}>
-              <div className="row"><b>{x.title}</b><span className="small">{x.severity}</span></div>
+              <div className="row"><b>{x.title}</b><span className="small muted">{SEVERITY_LABEL[x.severity]}</span></div>
               <p>{x.detail}</p>
-              <p className="ifblocked"><b>If this blocks you:</b> {x.ifBlocked}</p>
+              <p className="ifblocked"><b>What to do:</b> {x.ifBlocked}</p>
             </div>
           ))}
         </section>
@@ -91,54 +106,57 @@ export default function GuideView({ guide: g, shareUrl }: { guide: Guide; shareU
 
       {g.scopes.length > 0 && (
         <section>
-          <h2>Scopes and what they trigger</h2>
+          <h2>Permissions you may ask for</h2>
           <table>
-            <thead><tr><th>Scope</th><th>Purpose</th><th>Review impact</th></tr></thead>
+            <thead><tr><th>Permission (scope)</th><th>What it allows</th><th>Does it need review?</th></tr></thead>
             <tbody>{g.scopes.map((s) => <tr key={s.scope}><td><code>{s.scope}</code></td><td>{s.purpose}</td><td>{s.reviewImpact}</td></tr>)}</tbody>
           </table>
         </section>
       )}
 
       <section className="evidence">
-        <h2>Evidence</h2>
+        <h2>How we know this</h2>
         <p className="small muted">
-          <span className="conf verified">verified</span> {counts.verified} checked live ·{" "}
-          <span className="conf documented">documented</span> {counts.documented} stated in official docs ·{" "}
-          <span className="conf uncertain">uncertain</span> {counts.uncertain} inferred or unconfirmed
+          <span className="conf verified">tested</span> {counts.verified} checked live by us ·{" "}
+          <span className="conf documented">official docs</span> {counts.documented} from the provider&apos;s docs ·{" "}
+          <span className="conf uncertain">not confirmed</span> {counts.uncertain} best estimate
         </p>
         <ul className="claims">
           {g.claims.map((c, i) => (
-            <li key={i}><span className={`conf ${c.confidence}`}>{c.confidence}</span> {c.claim} <span className="muted small">{c.basis.startsWith("http") ? <a href={c.basis} target="_blank" rel="noreferrer">source</a> : c.basis}</span></li>
+            <li key={i}>
+              <span className={`conf ${c.confidence}`}>{c.confidence === "verified" ? "tested" : c.confidence === "documented" ? "official docs" : "not confirmed"}</span>{" "}
+              {c.claim}{" "}
+              {c.basis.startsWith("http") && <a className="small" href={c.basis} target="_blank" rel="noreferrer">source</a>}
+            </li>
           ))}
         </ul>
 
-        <h3>Live checks</h3>
-        {g.probes.length === 0 ? <p className="muted small">No live checks recorded for this guide.</p> : (
-          <ul className="probes">
-            {g.probes.map((p, i) => (
-              <li key={i}>
-                <code className="url">{p.url}</code>
-                <div><b>{p.status ?? "no response"}</b> · {p.observation} <span className="muted small">({p.checkedAt.slice(0, 10)})</span></div>
-              </li>
-            ))}
-          </ul>
-        )}
-        <p className="muted small">Live checks are read-only requests made by our server (not the model): discovery documents and the authorize endpoint with a fake client ID.</p>
-
-        {g.uncertain.length > 0 && (<><h3>Not verified / uncertain</h3><ul>{g.uncertain.map((u) => <li key={u}>{u}</li>)}</ul></>)}
+        {g.uncertain.length > 0 && (<><h3>Not confirmed yet</h3><ul>{g.uncertain.map((u) => <li key={u}>{u}</li>)}</ul></>)}
 
         <h3>Sources</h3>
         <ul>{g.sources.map((s) => <li key={s.url}><a href={s.url} target="_blank" rel="noreferrer">{s.title}</a> <span className="muted small">{s.supports}</span></li>)}</ul>
-        {g.consulted.length > 0 && (
-          <details><summary className="small">All {g.consulted.length} pages the agent saw during research</summary>
-            <ul className="small">{g.consulted.map((u) => <li key={u}><a href={u} target="_blank" rel="noreferrer">{u}</a></li>)}</ul>
-          </details>
-        )}
+
+        <details className="tech">
+          <summary>Technical details: live endpoint checks{g.consulted.length > 0 ? " and every page the agent read" : ""}</summary>
+          {g.probes.length === 0 ? <p className="muted small">No live checks recorded for this guide.</p> : (
+            <ul className="probes">
+              {g.probes.map((p, i) => (
+                <li key={i}>
+                  <code className="url">{p.url}</code>
+                  <div><b>{p.status ?? "no response"}</b> · {p.observation} <span className="muted small">({p.checkedAt.slice(0, 10)})</span></div>
+                </li>
+              ))}
+            </ul>
+          )}
+          <p className="muted small">Live checks are read-only requests made by our server, not by the AI: discovery documents, and the login (authorize) endpoint with a fake app ID.</p>
+          {g.consulted.length > 0 && <ul className="small">{g.consulted.map((u) => <li key={u}><a href={u} target="_blank" rel="noreferrer">{u}</a></li>)}</ul>}
+          <p className="muted small">Authorize endpoint: <code>{g.endpoints.authorize || "n/a"}</code> · Token endpoint: <code>{g.endpoints.token || "n/a"}</code></p>
+        </details>
       </section>
 
       <p className="muted small">
-        {g.method === "curated" ? "Curated guide, checked by hand" : `Generated live by an agent${g.model ? ` (${g.model})` : ""}`} on {g.generatedAt.slice(0, 10)}.
-        Endpoints: <code>{g.endpoints.authorize || "n/a"}</code> · console: {g.endpoints.console ? <a href={g.endpoints.console} target="_blank" rel="noreferrer">{g.endpoints.console}</a> : "n/a"}
+        {g.method === "curated" ? "Written and checked by hand" : `Researched and written by an AI agent${g.model ? ` (${g.model})` : ""}`} on {g.generatedAt.slice(0, 10)}.
+        {g.endpoints.console && <> Developer console: <a href={g.endpoints.console} target="_blank" rel="noreferrer">{g.endpoints.console}</a></>}
       </p>
     </article>
   );
