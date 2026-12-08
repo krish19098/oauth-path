@@ -1,5 +1,7 @@
-// The research agent: Claude with web search + web fetch (Anthropic-hosted) and one
-// tool of ours, probe_oauth_endpoint, which makes real read-only HTTP checks.
+// The research agent. Two model backends share one prompt, one guide schema and one
+// finishing step: Claude (Anthropic-hosted web search + fetch) when ANTHROPIC_API_KEY is
+// set, otherwise Gemini (lib/gemini.ts, our own fetch/search tools) with GEMINI_API_KEY.
+// Both get probe_oauth_endpoint, which makes real read-only HTTP checks.
 // The agent ends by calling submit_guide with a strict schema. We then attach the
 // ground truth we recorded ourselves (probes, URLs consulted) so the guide never
 // relies on the model's account of what it did.
@@ -14,7 +16,7 @@ const FALLBACK_MODELS = new Set(["claude-opus-5-5", "claude-opus-5", "claude-fab
 const MAX_TURNS = 14;
 const MAX_PROBES = 5;
 
-const SYSTEM = `You research how a developer gets a provider OAuth app ready for production, and you write a guide they can follow and share.
+export const SYSTEM = `You research how a developer gets a provider OAuth app ready for production, and you write a guide they can follow and share.
 
 Context: the developer is building an AI agent or SaaS product. Their end users will click "Connect <app>" and authorize access to their own accounts. To offer that, the developer must register an OAuth app (client) with the provider, configure redirect URIs and scopes, and often pass a review, verification or partner approval before strangers can connect. Your guide is about that path: registration, approval, and what can block it.
 
@@ -35,7 +37,7 @@ Difficulty: easy = self-serve, no review for production use; moderate = self-ser
 
 Step owners: "agent" = an agent like you can do or prepare it (research, draft app description, privacy policy outline, scope justifications, demo-video script, config values, test the flow once credentials exist); "you" = needs the developer (create accounts, verify domain, accept terms, pay, submit forms, record video, hold secrets); "provider" = waiting on the provider. Write steps as concrete actions with where to click or what to submit. Keep text tight: no marketing language.`;
 
-const SUBMIT_GUIDE_SCHEMA = {
+export const SUBMIT_GUIDE_SCHEMA = {
   type: "object",
   additionalProperties: false,
   required: ["app", "website", "category", "summary", "difficulty", "difficultyReason", "time", "approval", "prerequisites", "steps", "scopes", "gotchas", "agentCanDo", "youMustDo", "endpoints", "claims", "uncertain", "sources"],
@@ -112,12 +114,14 @@ const SUBMIT_GUIDE_SCHEMA = {
   },
 } as const;
 
+export const PROBE_TOOL_DESCRIPTION = "Make one read-only HTTPS GET to a provider URL (discovery document, authorize endpoint with a fake client_id, developer console) and return the status and what the response shows. Redirects are reported, not followed. Use it to verify endpoints and behaviour without an account.";
+
 const TOOLS: Anthropic.Beta.BetaToolUnion[] = [
   { type: "web_search_20260318", name: "web_search", max_uses: 6 },
   { type: "web_fetch_20260318", name: "web_fetch", max_uses: 6, max_content_tokens: 8000 },
   {
     name: "probe_oauth_endpoint",
-    description: "Make one read-only HTTPS GET to a provider URL (discovery document, authorize endpoint with a fake client_id, developer console) and return the status and what the response shows. Redirects are reported, not followed. Use it to verify endpoints and behaviour without an account.",
+    description: PROBE_TOOL_DESCRIPTION,
     strict: true,
     input_schema: {
       type: "object", additionalProperties: false, required: ["url"],
@@ -146,7 +150,42 @@ function collectUrls(node: unknown, out: Set<string>): void {
   }
 }
 
+export type SubmittedGuide = Omit<Guide, "slug" | "probes" | "consulted" | "method" | "generatedAt" | "model">;
+
+/** Adds the server-recorded ground truth to what the model submitted. */
+export function finalizeGuide(g: SubmittedGuide, query: string, probes: Probe[], consulted: Set<string>, model: string): Guide {
+  const opened = (url: string) => consulted.has(url) || probes.some((p) => p.url === url);
+  return {
+    ...g,
+    slug: slugify(g.app || query),
+    // Flag sources the agent cites but never opened, so a reader can tell.
+    sources: g.sources.map((s) => (opened(s.url) ? s : { ...s, supports: `${s.supports} (not opened during this run)` })),
+    probes,
+    consulted: [...consulted],
+    method: "agent",
+    generatedAt: new Date().toISOString(),
+    model,
+  };
+}
+
+/** Runs one probe within the per-run limit and records it. */
+export async function runProbe(url: string, probes: Probe[]): Promise<Probe> {
+  if (probes.length >= MAX_PROBES) return { url, status: null, observation: "Probe limit reached for this run.", checkedAt: new Date().toISOString() };
+  const result = await probe(url);
+  probes.push(result);
+  return result;
+}
+
+export function hasModelKey(): boolean {
+  return Boolean(process.env.ANTHROPIC_API_KEY || process.env.GEMINI_API_KEY);
+}
+
 export async function* runAgent(query: string): AsyncGenerator<AgentEvent> {
+  if (process.env.ANTHROPIC_API_KEY) yield* runClaude(query);
+  else yield* (await import("./gemini.ts")).runGemini(query);
+}
+
+async function* runClaude(query: string): AsyncGenerator<AgentEvent> {
   const client = new Anthropic();
   const probes: Probe[] = [];
   const consulted = new Set<string>();
@@ -230,27 +269,11 @@ export async function* runAgent(query: string): AsyncGenerator<AgentEvent> {
     const results: Anthropic.Beta.BetaToolResultBlockParam[] = [];
     for (const use of toolUses) {
       if (use.name === "submit_guide") {
-        const g = use.input as Omit<Guide, "slug" | "probes" | "consulted" | "method" | "generatedAt">;
-        const guide: Guide = {
-          ...g,
-          slug: slugify(g.app || query),
-          // Keep only sources the agent actually touched; mark the rest so a reader can tell.
-          sources: g.sources.map((s) => (consulted.has(s.url) || probes.some((p) => p.url === s.url) ? s : { ...s, supports: `${s.supports} (not opened during this run)` })),
-          probes,
-          consulted: [...consulted],
-          method: "agent",
-          generatedAt: new Date().toISOString(),
-          model: message.model,
-        };
-        yield { type: "guide", guide };
+        yield { type: "guide", guide: finalizeGuide(use.input as SubmittedGuide, query, probes, consulted, message.model) };
         return;
       }
       if (use.name === "probe_oauth_endpoint") {
-        const url = String((use.input as { url?: unknown }).url ?? "");
-        const result = probes.length >= MAX_PROBES
-          ? { url, status: null, observation: "Probe limit reached for this run.", checkedAt: new Date().toISOString() }
-          : await probe(url);
-        if (probes.length < MAX_PROBES) probes.push(result);
+        const result = await runProbe(String((use.input as { url?: unknown }).url ?? ""), probes);
         yield { type: "probe", probe: result };
         results.push({ type: "tool_result", tool_use_id: use.id, content: JSON.stringify(result) });
       } else {

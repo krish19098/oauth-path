@@ -19,16 +19,21 @@ npm install
 ```
 
 ```bash
-cp .env.example .env.local   # then set ANTHROPIC_API_KEY
+cp .env.example .env.local   # then add a model key (see below)
 ```
 
 ```bash
 npm run dev
 ```
 
-Open http://localhost:3000. Curated guides work without a key; live generation needs `ANTHROPIC_API_KEY`.
+Open http://localhost:3000. Curated guides work without any key. Live generation needs **one** model key:
 
-**Deploy (Vercel):** import the repository, add `ANTHROPIC_API_KEY` as an environment variable, and deploy. The generate route sets `maxDuration = 300`, which Vercel's Fluid compute allows on all plans. `ANTHROPIC_MODEL` is optional (default `claude-opus-5-5`).
+| Option | Keys | Cost | Notes |
+|---|---|---|---|
+| **Gemini (free)** | `GEMINI_API_KEY` from [aistudio.google.com/apikey](https://aistudio.google.com/apikey), plus optional `TAVILY_API_KEY` from [app.tavily.com](https://app.tavily.com) | Free tier, no card | Search via Tavily (1,000 free searches/month). Without Tavily, the agent navigates from docs URLs it knows. Free-tier rate limits apply. |
+| **Claude** | `ANTHROPIC_API_KEY` | ~$0.30–$1 per guide | Best research quality; uses Anthropic-hosted web search and fetch. Used whenever this key is set. |
+
+**Deploy (Vercel):** import the repository, add the key(s) above as environment variables, and deploy. The generate route sets `maxDuration = 300`, which Vercel's Fluid compute allows on all plans. Optional: `GEMINI_MODEL` (default `gemini-flash-latest`), `ANTHROPIC_MODEL` (default `claude-opus-5-5`).
 
 **Re-run the live checks** for curated guides (writes results into `data/guides/*.json`):
 
@@ -40,10 +45,11 @@ npm run probe
 
 ```
 Browser ──POST /api/generate──► runAgent()  (lib/agent.ts)
-   ▲        NDJSON events          │  Claude + tools:
-   │  search / fetch / probe /      │   • web_search, web_fetch  (Anthropic-hosted)
-   │  thinking notes / guide        │   • probe_oauth_endpoint   (ours, lib/probe.ts)
-   └────────────────────────────────┘   • submit_guide           (strict JSON schema)
+   ▲        NDJSON events          │  Claude (lib/agent.ts) or Gemini (lib/gemini.ts) + tools:
+   │  search / fetch / probe /      │   • web_search, web_fetch  (Anthropic-hosted for Claude;
+   │  thinking notes / guide        │     Tavily + our page reader for Gemini)
+   └────────────────────────────────┘   • probe_oauth_endpoint   (ours, lib/probe.ts)
+                                        • submit_guide           (JSON schema)
 ```
 
 1. The agent searches the provider's developer docs, reads 3–5 official pages, and runs 2–4 **live probes**: the OIDC/OAuth discovery document, and the authorize endpoint with a fake `client_id` (to see whether it's live and how it rejects an unknown client).
@@ -51,7 +57,7 @@ Browser ──POST /api/generate──► runAgent()  (lib/agent.ts)
 3. The server attaches **ground truth it recorded itself**: the probe results and the list of URLs the agent actually opened. A cited source the agent never opened is flagged "(not opened during this run)".
 4. The page streams the agent's activity live, then renders the guide. **Copy link** packs the whole guide into the URL fragment, so a shared link works without a database. **Copy as Markdown** and **Download .md** let you paste the guide into a ticket, a doc, or another agent's prompt.
 
-Code map: `lib/agent.ts` (agent loop, prompt, schema), `lib/probe.ts` (safe HTTP checks), `lib/types.ts` (guide shape), `components/GuideView.tsx` (renders any guide), `data/guides/` (curated guides), `data/apps.json` (the 100-app library).
+Code map: `lib/agent.ts` (prompt, schema, Claude loop), `lib/gemini.ts` (Gemini loop), `lib/probe.ts` (safe HTTP checks), `lib/types.ts` (guide shape), `components/GuideView.tsx` (renders any guide), `data/guides/` (curated guides), `data/apps.json` (the 100-app library).
 
 ## Key decisions
 
@@ -61,13 +67,14 @@ Code map: `lib/agent.ts` (agent loop, prompt, schema), `lib/probe.ts` (safe HTTP
 - **Read-only agent.** The agent never creates accounts or registers apps. Doing that needs the developer's identity, terms acceptance, and often payment. The probes give real "tested" signal without side effects at the provider: GET only, https only, public IPs only (SSRF guard), redirects not followed.
 - **5 curated guides chosen for range, not volume.** One per difficulty pattern: GitHub (self-serve), Notion (self-serve with a page-level access nuance), Slack (self-serve but rate-limited until Marketplace review), Gmail (mandatory verification plus a paid annual security assessment), LinkedIn (partner-gated). The other 95 library entries generate on demand. Pre-generating 95 unchecked guides would look complete while hiding unverified claims.
 - **Claude Opus 5.5** with adaptive thinking at medium effort: good research quality while staying within about 3 minutes. Server-side refusal fallback is on. If the API rejects that request shape (for example, with a different `ANTHROPIC_MODEL`), the agent retries once in a plainer compatible mode.
+- **Two model backends, one guide.** Claude is the best researcher, but the Anthropic API bills in USD only, which blocks many developers (including me, in India). Gemini's free tier makes the live demo free to run. Gemini's hosted Google Search isn't free on current models, so on that path the model only calls functions, and search, page reading and probes run on our server. Both backends share the prompt, schema, evidence rules and server-side ground truth.
 - **The agent loop is ours (Messages API), not a hosted agent**, because it runs inside a single streaming web request and needs our own tool (the probe) executed on our server.
 
 ## Limitations
 
-- **Live generation was only tested end to end against a mock Claude server** in the build environment, which can't hold an Anthropic key. The loop, streaming, probes, source cross-checks, compatible-mode retry, and the share/Markdown flows are verified. A real model run should be checked on first deploy. See [VERIFICATION.md](VERIFICATION.md).
+- **Live generation was only tested end to end against mock Claude and mock Gemini servers**, because the build environment can't hold either key. Real page fetches and probes ran during those tests. The loop, streaming, probes, source cross-checks, compatible-mode retry, and the share/Markdown flows are verified. A real model run should be checked on first deploy. See [VERIFICATION.md](VERIFICATION.md).
 - **No real OAuth apps were created or submitted for review.** Every guide's "tested" signal comes from read-only probes plus official docs.
 - **Review times are mostly estimates.** Providers rarely publish them; guides say so in "uncertain".
 - **Generated guides are not stored.** They live in the link you copy. Very long guides make long URLs (typically 4–8 KB, which modern browsers handle).
-- **Cost:** a generated guide uses several searches, page fetches and model turns. Expect roughly $0.30–$1 per guide at Opus 5.5 prices. There is no rate limiting or caching per app yet; add both before a public launch.
+- **Cost:** free on the Gemini free tier (subject to its rate limits). With Claude, expect roughly $0.30–$1 per guide at Opus 5.5 prices. There is no rate limiting or caching per app yet; add both before a public launch.
 - Guides go stale. Each one shows its check date, and `npm run probe` refreshes curated probes.
