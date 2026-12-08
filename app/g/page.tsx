@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import GuideView from "@/components/GuideView.tsx";
+import ShareBar from "@/components/ShareBar.tsx";
 import { decodeGuide } from "@/lib/share.ts";
 import type { Guide } from "@/lib/types.ts";
 
@@ -8,10 +9,11 @@ import type { Guide } from "@/lib/types.ts";
 export default function SharedGuide() {
   const [guide, setGuide] = useState<Guide | null>(null);
   const [error, setError] = useState("");
+  const [url, setUrl] = useState("");
   useEffect(() => {
     const load = () => {
       const data = window.location.hash.slice(1);
-      setGuide(null); setError("");
+      setGuide(null); setError(""); setUrl(window.location.href);
       if (!data) { setError("This link has no guide in it."); return; }
       decodeGuide<Guide>(data).then(setGuide, () => setError("This guide link is damaged or incomplete. Ask for the link again."));
     };
@@ -21,5 +23,10 @@ export default function SharedGuide() {
   }, []);
   if (error) return <p className="error">{error}</p>;
   if (!guide) return <p className="muted">Opening guide…</p>;
-  return <GuideView guide={guide} />;
+  return (
+    <>
+      <ShareBar url={url} shared />
+      <GuideView guide={guide} shareUrl={url} />
+    </>
+  );
 }

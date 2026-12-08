@@ -12,3 +12,16 @@ export const APPS = apps as AppEntry[];
 export const GUIDES: Record<string, Guide> = Object.fromEntries(
   ([gmail, slack, github, notion, linkedin] as unknown as Guide[]).map((g) => [g.slug, g]),
 );
+
+/** Directory filter groups (the raw categories are finer-grained). */
+export const GROUPS = ["Productivity", "CRM & Support", "Communication", "Developer Tools", "Commerce & Finance", "Marketing & Social", "Other"] as const;
+const GROUP_OF: Record<string, (typeof GROUPS)[number]> = {
+  Calendar: "Productivity", Files: "Productivity", Productivity: "Productivity", Docs: "Productivity", Database: "Productivity",
+  "Project management": "Productivity", Whiteboard: "Productivity", Forms: "Productivity", Documents: "Productivity", Scheduling: "Productivity",
+  CRM: "CRM & Support", Support: "CRM & Support", Recruiting: "CRM & Support", HR: "CRM & Support",
+  Email: "Communication", Chat: "Communication", Meetings: "Communication",
+  "Dev tools": "Developer Tools", Identity: "Developer Tools", Data: "Developer Tools", Analytics: "Developer Tools",
+  Payments: "Commerce & Finance", Accounting: "Commerce & Finance", "E-commerce": "Commerce & Finance",
+  Marketing: "Marketing & Social", Social: "Marketing & Social", Advertising: "Marketing & Social", Video: "Marketing & Social", Website: "Marketing & Social", Design: "Marketing & Social",
+};
+export const groupOf = (category: string) => GROUP_OF[category] ?? "Other";

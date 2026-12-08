@@ -4,7 +4,7 @@
 // (free plan, no card); without it the agent navigates from docs URLs it knows.
 
 import { fetchPage } from "./probe.ts";
-import { PROBE_TOOL_DESCRIPTION, SUBMIT_GUIDE_SCHEMA, SYSTEM, finalizeGuide, runProbe, type SubmittedGuide } from "./agent.ts";
+import { PROBE_TOOL_DESCRIPTION, SUBMIT_GUIDE_SCHEMA, SYSTEM, finalizeGuide, runProbe, taskPrompt, type SubmittedGuide } from "./agent.ts";
 import type { AgentEvent, Probe } from "./types.ts";
 
 const MODEL = process.env.GEMINI_MODEL || "gemini-flash-latest";
@@ -75,13 +75,13 @@ async function callGemini(body: unknown): Promise<{ content?: Content; finishRea
   }
 }
 
-export async function* runGemini(query: string): AsyncGenerator<AgentEvent> {
+export async function* runGemini(query: string, docsUrl?: string): AsyncGenerator<AgentEvent> {
   const withSearch = Boolean(process.env.TAVILY_API_KEY);
   const probes: Probe[] = [];
   const consulted = new Set<string>();
   const contents: Content[] = [{
     role: "user",
-    parts: [{ text: `App to investigate: ${query}\n\nToday is ${new Date().toISOString().slice(0, 10)}. Research it and call submit_guide.` }],
+    parts: [{ text: taskPrompt(query, docsUrl) }],
   }];
   const parallel = " Call several tools in the same turn whenever they are independent (e.g. 2-3 searches or page reads at once): you have a limited number of turns.";
   const toolNote = (withSearch

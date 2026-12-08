@@ -1,66 +1,58 @@
 import Link from "next/link";
+import AppLogo from "@/components/AppLogo.tsx";
+import Icon from "@/components/Icons.tsx";
 import SearchBox from "@/components/SearchBox.tsx";
 import { APPS, GUIDES } from "@/lib/library.ts";
 
-const LEVELS = [
-  ["easy", "Self-serve, no provider review."],
-  ["moderate", "Self-serve, but review or listing unlocks some uses or limits."],
-  ["hard", "Mandatory review or verification, with cost or weeks of waiting."],
-  ["gated", "Partner approval needed before you can build most features."],
+const FEATURES = [
+  ["bolt", "Difficulty & time"],
+  ["shield", "Approval needs"],
+  ["bot", "What an agent can do"],
+  ["check", "Evidence you can trust"],
+] as const;
+
+const PIECES = [
+  ["The provider OAuth app", "Your registration with the provider: client ID, secret, redirect URLs and permissions. You create it once."],
+  ["Your integration", "Your code uses that app to show the “Connect” button and call the provider’s API."],
+  ["Each user connection", "One user says yes and your app gets their tokens. Approval rules often limit how many users can connect."],
 ] as const;
 
 export default function Home() {
-  const curated = Object.keys(GUIDES);
   return (
     <>
       <section className="hero">
-        <h1>How long until your users can click &ldquo;Connect&rdquo;?</h1>
-        <p className="lead">
-          Before your agent can act in a user&apos;s Gmail, Slack or GitHub, you register an <b>OAuth app</b> with that provider and sometimes wait weeks for approval.
-          Look up an app to see the difficulty, time, blockers, and which steps an agent can do for you.
-        </p>
-        <SearchBox apps={APPS} curated={curated} />
-        <p className="muted small">Not in the library? Type any app or website: an agent researches the provider&apos;s docs, tests its OAuth endpoints, and writes a shareable guide in 2–4 minutes.</p>
+        <span className="pill"><Icon name="sparkle" size={14} />AI-powered OAuth guides</span>
+        <h1>Set up any OAuth app,<br />without the guesswork</h1>
+        <p className="lead">See how hard it is, how long approval takes, and exactly what to do — for 100 apps, or any website you type.</p>
+        <SearchBox />
+        <div className="features">
+          {FEATURES.map(([icon, label]) => <span key={label} className="feature"><Icon name={icon} size={16} />{label}</span>)}
+        </div>
       </section>
 
-      <section>
-        <h2>Ready guides</h2>
-        <div className="cards">
+      <section className="section">
+        <div className="section-head">
+          <h2>Popular guides</h2>
+          <Link href="/directory" className="small">Browse all {APPS.length} apps →</Link>
+        </div>
+        <div className="app-grid">
           {Object.values(GUIDES).map((g) => (
-            <Link key={g.slug} href={`/guide/${g.slug}`} className="card">
-              <div className="row"><b>{g.app}</b><span className={`badge ${g.difficulty}`}>{g.difficulty}</span></div>
-              <div className="small">{g.time.total}</div>
-              <div className="muted small">{g.difficultyReason}</div>
+            <Link key={g.slug} href={`/guide/${g.slug}`} className="card app-card">
+              <AppLogo name={g.app} website={g.website} />
+              <b>{g.app}</b>
+              <span className="muted small">{g.time.total}</span>
+              <div className="foot"><span className="cat">{g.category}</span><span className={`badge ${g.difficulty}`}>{g.difficulty}</span></div>
             </Link>
           ))}
         </div>
-        <div className="legend">
-          {LEVELS.map(([k, v]) => <span key={k}><span className={`badge ${k}`}>{k}</span> {v}</span>)}
-        </div>
       </section>
 
-      <section className="explain">
-        <h2>The three pieces</h2>
-        <ol>
-          <li><b>The provider OAuth app</b> is your registration with the provider (client ID, secret, redirect URIs, scopes). You create it once.</li>
-          <li><b>Your integration</b> uses that app to run the &ldquo;Connect&rdquo; flow and call the provider&apos;s API.</li>
-          <li><b>Each user connection</b> is one user authorizing your app and getting tokens. Approval limits usually cap how many of these you can have, or which scopes they can grant.</li>
-        </ol>
-      </section>
-
-      <section id="library">
-        <h2>Library: 100 apps</h2>
-        <p className="muted small">{curated.length} curated and checked by hand; the rest generate on demand.</p>
-        <div className="grid">
-          {APPS.map((a) => {
-            const g = GUIDES[a.slug];
-            return (
-              <Link key={a.slug} href={g ? `/guide/${a.slug}` : `/generate?q=${encodeURIComponent(a.name)}`} className="app">
-                <span>{a.name}</span>
-                {g ? <span className={`badge ${g.difficulty}`}>{g.difficulty}</span> : <span className="muted small">{a.category}</span>}
-              </Link>
-            );
-          })}
+      <section className="section">
+        <div className="section-head"><h2>The three pieces of OAuth</h2></div>
+        <div className="explain">
+          {PIECES.map(([title, text], i) => (
+            <div key={title} className="card"><span className="num">{i + 1}</span><b>{title}</b><p>{text}</p></div>
+          ))}
         </div>
       </section>
     </>
