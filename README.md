@@ -1,8 +1,8 @@
-# OAuth Path
+# OAuth Setup Copilot
 
 **How long until your users can click "Connect"?**
 
-When an AI agent or SaaS product connects users' Gmail, Slack or GitHub accounts, the developer first registers an OAuth app with each provider, and sometimes waits weeks for review. OAuth Path tells a developer, for any app:
+When an AI agent or SaaS product connects users' Gmail, Slack or GitHub accounts, the developer first registers an OAuth app with each provider, and sometimes waits weeks for review. OAuth Setup Copilot tells a developer, for any app:
 
 - **how hard it is** (easy, moderate, hard or gated) and why
 - **how long it takes**: hands-on time, approval wait, and total
@@ -11,6 +11,17 @@ When an AI agent or SaaS product connects users' Gmail, Slack or GitHub accounts
 - **the evidence**: which claims were checked live, which come from official docs, and which are uncertain
 
 There are 5 hand-checked guides (Gmail, Slack, GitHub, Notion, LinkedIn), a library of 100 apps, and **live generation**: type any app name or website and an agent researches it in 2–4 minutes and writes a shareable guide.
+
+Pages:
+
+| Page | What it does |
+|---|---|
+| `/` Home | Search any app or website; popular guides; the three pieces of OAuth explained |
+| `/directory` | The 100-app library with search and category filters. Curated apps open their guide; the rest start live generation |
+| `/guide/[slug]` | A guide in five tabs: Overview (difficulty, setup time, approval, waiting time, biggest risk, who does what), Setup Steps (step list with responsibility per step), Approval & Policies (scopes and review impact), Evidence (claim-by-claim confidence, sources, live checks), Troubleshooting (blockers and what to do) |
+| `/generate` Add Application | App name plus an optional documentation URL; the "What happens next?" checklist shows live progress, then the guide appears with its share link |
+| `/g#…` Shared guide | Opens a shared guide from the link alone |
+| `/my-guides` | Guides you generated, kept in this browser (localStorage) as share links |
 
 ## Run it
 
@@ -55,9 +66,9 @@ Browser ──POST /api/generate──► runAgent()  (lib/agent.ts)
 1. The agent searches the provider's developer docs, reads 3–5 official pages, and runs 2–4 **live probes**: the OIDC/OAuth discovery document, and the authorize endpoint with a fake `client_id` (to see whether it's live and how it rejects an unknown client).
 2. It finishes by calling `submit_guide`. The schema forces every guide into the same shape, and each claim carries a confidence label.
 3. The server attaches **ground truth it recorded itself**: the probe results and the list of URLs the agent actually opened. A cited source the agent never opened is flagged "(not opened during this run)".
-4. The page streams the agent's activity live, then renders the guide. **Copy link** packs the whole guide into the URL fragment, so a shared link works without a database. **Copy as Markdown** and **Download .md** let you paste the guide into a ticket, a doc, or another agent's prompt.
+4. The page shows plain-language progress (the raw agent activity sits behind "Technical details"), then renders the guide. **Copy link** packs the whole guide into the URL fragment, so a shared link works without a database. **Copy text** (Markdown) and **Download** let you paste the guide into a ticket, a doc, or another agent's prompt.
 
-Code map: `lib/agent.ts` (prompt, schema, Claude loop), `lib/gemini.ts` (Gemini loop), `lib/probe.ts` (safe HTTP checks), `lib/types.ts` (guide shape), `components/GuideView.tsx` (renders any guide), `data/guides/` (curated guides), `data/apps.json` (the 100-app library).
+Code map: `lib/agent.ts` (prompt, schema, Claude loop), `lib/gemini.ts` (Gemini loop), `lib/probe.ts` (safe HTTP checks), `lib/types.ts` (guide shape), `components/GuideView.tsx` (renders any guide as tabs), `app/` (the pages above), `lib/saved.ts` (My Guides), `data/guides/` (curated guides), `data/apps.json` (the 100-app library).
 
 ## Key decisions
 

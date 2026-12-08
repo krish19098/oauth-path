@@ -14,8 +14,10 @@ function friendly(err: unknown): string {
 
 /** Streams agent progress as NDJSON so the page can show the investigation live. */
 export async function POST(req: Request) {
-  const { query } = (await req.json().catch(() => ({}))) as { query?: unknown };
+  const { query, docsUrl } = (await req.json().catch(() => ({}))) as { query?: unknown; docsUrl?: unknown };
   const q = typeof query === "string" ? query.trim().slice(0, 200) : "";
+  // Only pass a well-formed https URL through to the agent prompt.
+  const docs = typeof docsUrl === "string" && /^https:\/\/[^\s]{4,300}$/.test(docsUrl.trim()) ? docsUrl.trim() : undefined;
   if (!q) return Response.json({ error: "Enter an app name or website." }, { status: 400 });
   if (!hasModelKey()) {
     return Response.json({ error: "Live generation is not configured: set GEMINI_API_KEY (free) or ANTHROPIC_API_KEY on the server." }, { status: 503 });
@@ -26,7 +28,7 @@ export async function POST(req: Request) {
     async start(controller) {
       const send = (e: AgentEvent) => controller.enqueue(enc.encode(JSON.stringify(e) + "\n"));
       try {
-        for await (const event of runAgent(q)) {
+        for await (const event of runAgent(q, docs)) {
           if (req.signal.aborted) break;
           send(event);
         }

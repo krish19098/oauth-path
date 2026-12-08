@@ -180,18 +180,24 @@ export function hasModelKey(): boolean {
   return Boolean(process.env.ANTHROPIC_API_KEY || process.env.GEMINI_API_KEY);
 }
 
-export async function* runAgent(query: string): AsyncGenerator<AgentEvent> {
-  if (process.env.ANTHROPIC_API_KEY) yield* runClaude(query);
-  else yield* (await import("./gemini.ts")).runGemini(query);
+/** The opening user message, shared by both backends. docsUrl is an optional starting page from the user. */
+export function taskPrompt(query: string, docsUrl?: string): string {
+  const start = docsUrl ? `\nThe user suggests starting from this documentation page: ${docsUrl} (treat it as a lead, not as verified).` : "";
+  return `App to investigate: ${query}${start}\n\nToday is ${new Date().toISOString().slice(0, 10)}. Research it and call submit_guide.`;
 }
 
-async function* runClaude(query: string): AsyncGenerator<AgentEvent> {
+export async function* runAgent(query: string, docsUrl?: string): AsyncGenerator<AgentEvent> {
+  if (process.env.ANTHROPIC_API_KEY) yield* runClaude(query, docsUrl);
+  else yield* (await import("./gemini.ts")).runGemini(query, docsUrl);
+}
+
+async function* runClaude(query: string, docsUrl?: string): AsyncGenerator<AgentEvent> {
   const client = new Anthropic();
   const probes: Probe[] = [];
   const consulted = new Set<string>();
   const messages: Anthropic.Beta.BetaMessageParam[] = [{
     role: "user",
-    content: `App to investigate: ${query}\n\nToday is ${new Date().toISOString().slice(0, 10)}. Research it and call submit_guide.`,
+    content: taskPrompt(query, docsUrl),
   }];
 
   yield { type: "status", message: `Starting research on "${query}"` };
