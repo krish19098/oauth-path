@@ -11,6 +11,9 @@ const MODEL = process.env.GEMINI_MODEL || "gemini-flash-latest";
 // GEMINI_BASE_URL is only for local testing against a mock server.
 const ENDPOINT = `${process.env.GEMINI_BASE_URL || "https://generativelanguage.googleapis.com"}/v1beta/models/${MODEL}:generateContent`;
 const MAX_TURNS = 16;
+// Past either limit the agent must write the guide with what it has (Vercel allows 300s).
+const WRAP_UP_TURNS_LEFT = 4;
+const WRAP_UP_AFTER_MS = 150_000;
 
 type Part = { text?: string; thought?: boolean; functionCall?: { id?: string; name: string; args?: Record<string, unknown> }; [k: string]: unknown };
 type Content = { role: "user" | "model"; parts: Part[] };
@@ -30,6 +33,12 @@ function declarations(withSearch: boolean) {
     { name: "probe_oauth_endpoint", description: PROBE_TOOL_DESCRIPTION, parameters: url },
     { name: "submit_guide", description: "Submit the finished guide. Call exactly once, at the end.", parameters: toGeminiSchema(SUBMIT_GUIDE_SCHEMA) },
   ];
+}
+
+/** Gemini thought summaries start with boilerplate and a **bold title**: show just the title. */
+function thoughtTitle(text: string): string {
+  const title = /\*\*(.+?)\*\*/.exec(text)?.[1];
+  return (title ?? text.replace(/\s+/g, " ")).slice(0, 200);
 }
 
 async function tavily(query: string): Promise<{ title: string; url: string; content: string }[]> {
@@ -74,28 +83,41 @@ export async function* runGemini(query: string): AsyncGenerator<AgentEvent> {
     role: "user",
     parts: [{ text: `App to investigate: ${query}\n\nToday is ${new Date().toISOString().slice(0, 10)}. Research it and call submit_guide.` }],
   }];
-  const toolNote = withSearch
+  const parallel = " Call several tools in the same turn whenever they are independent (e.g. 2-3 searches or page reads at once): you have a limited number of turns.";
+  const toolNote = (withSearch
     ? "\n\nTools here: web_search returns links and snippets; web_fetch reads one page as text with relevant links."
-    : "\n\nTools here: web search is not available. Start by fetching the provider's developer documentation URLs you know (developer portal, OAuth/authentication guide, app review or marketplace pages) and follow the links web_fetch returns.";
-  const body = () => ({
+    : "\n\nTools here: web search is not available. Start by fetching the provider's developer documentation URLs you know (developer portal, OAuth/authentication guide, app review or marketplace pages) and follow the links web_fetch returns.") + parallel;
+  // finalOnly: on the last turn Gemini may only call submit_guide, so a run cannot end empty-handed.
+  const body = (finalOnly: boolean) => ({
     systemInstruction: { parts: [{ text: SYSTEM + toolNote }] },
     contents,
     tools: [{ functionDeclarations: declarations(withSearch) }],
-    toolConfig: { functionCallingConfig: { mode: "AUTO" } },
+    toolConfig: { functionCallingConfig: finalOnly ? { mode: "ANY", allowedFunctionNames: ["submit_guide"] } : { mode: "AUTO" } },
     generationConfig: { maxOutputTokens: 32768, thinkingConfig: { includeThoughts: true } },
   });
 
   yield { type: "status", message: `Starting research on "${query}"` };
 
+  const started = Date.now();
+  let wrappingUp = false;
   for (let turn = 0; turn < MAX_TURNS; turn++) {
-    const { content, finishReason, modelVersion } = await callGemini(body());
+    const finalOnly = turn === MAX_TURNS - 1;
+    if (!wrappingUp && (MAX_TURNS - turn <= WRAP_UP_TURNS_LEFT || Date.now() - started > WRAP_UP_AFTER_MS)) {
+      wrappingUp = true;
+      // Add to the pending user turn (tool results) rather than starting a second user turn.
+      const last = contents[contents.length - 1];
+      const nudge = { text: "Research budget nearly used. Stop researching and call submit_guide now with what you have. Put anything you could not confirm in \"uncertain\" and mark those claims uncertain." };
+      if (last.role === "user") last.parts.push(nudge); else contents.push({ role: "user", parts: [nudge] });
+      yield { type: "status", message: "Writing the guide with what it found…" };
+    }
+    const { content, finishReason, modelVersion } = await callGemini(body(finalOnly || (wrappingUp && Date.now() - started > WRAP_UP_AFTER_MS + 60_000)));
     if (!content?.parts?.length) {
       yield { type: "error", message: `Gemini returned no answer (${finishReason ?? "unknown reason"}). Please try again.` };
       return;
     }
     // Keep the model turn exactly as returned: Gemini needs its thought signatures echoed back.
     contents.push(content);
-    for (const p of content.parts) if (p.thought && p.text) yield { type: "note", text: p.text.replace(/\s+/g, " ").slice(0, 280) };
+    for (const p of content.parts) if (p.thought && p.text) yield { type: "note", text: thoughtTitle(p.text) };
 
     const calls = content.parts.filter((p) => p.functionCall).map((p) => p.functionCall!);
     if (calls.length === 0) {
